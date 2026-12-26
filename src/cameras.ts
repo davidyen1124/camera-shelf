@@ -21,7 +21,7 @@ export const CAMS: Cam[] = [
   { id: 'twin', name: 'Twin lens', size: [.075, .15, .1], frame: [56, 56], focal: 80, out: [1600, 1600], films: ['mono400', 'portrait400', 'vivid100'],
     lens: { bend: .004, fringe: .0005, soft: .016, edge: .07, dark: .75, glow: .06, leak: 0 }, grain: 1.5, halo: .8, finder: 'glass', fm: 1, field: 0, tilt: 1.12, lit: .44, turns: false, flash: true, date: false, back: 'square', wait: 900 },
   { id: 'rangefinder', name: 'Rangefinder', size: [.138, .077, .065], frame: [36, 24], focal: 50, out: [1800, 1200], films: ['slide64', 'slide100', 'slide50', 'portrait400', 'cinema500'],
-    lens: { bend: .003, fringe: .0004, soft: .009, edge: .03, dark: .8, glow: .035, leak: 0 }, grain: 1.4, halo: 1.2, finder: 'eye', fm: .74, field: 44, tilt: .2, lit: .44, turns: true, flash: true, date: false, back: 'slide', wait: 900 },
+    lens: { bend: .003, fringe: .0004, soft: .009, edge: .03, dark: .8, glow: .035, leak: 0 }, grain: 1.4, halo: 1.2, finder: 'eye', fm: .74, field: 44, tilt: .2, lit: .55, turns: true, flash: true, date: false, back: 'slide', wait: 900 },
   { id: 'oneuse', name: 'Single use', size: [.11, .058, .032], frame: [36, 24], focal: 32, out: [1800, 1200], films: ['everyday400', 'green400'],
     lens: { bend: .045, fringe: .0042, soft: .034, edge: .20, dark: 1.7, glow: .13, leak: .16 }, grain: 1.9, halo: 1.1, finder: 'eye', fm: .8, field: 32, tilt: .2, lit: .31, turns: true, flash: true, date: false, back: 'print', wait: 1000 },
 ];

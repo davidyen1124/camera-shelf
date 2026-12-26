@@ -129,7 +129,7 @@ function frame(t: number) {
   if (t - meterAt > 220) { meterAt = t; measure(); } const was = stops; stops += (target - stops) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(stops - was) > .002) fresh = true;
   const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = handLight(expo) * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
   blink = Math.max(0, blink - dt); eyeU.shut.value = glassU.shut.value = blink > 0 ? 1 : 0; eyeU.kind.value = cam.id === 'rangefinder' ? 2 : cam.id === 'instant' ? 1 : 0; { const f = cam.fm / .93; eyeU.fm.value = f / (1 + .035 * f * f); } const lamp = busy ? 0 : 1; eyeU.lamp.value.set(.12 * lamp, .95 * lamp, .22 * lamp).multiplyScalar(cam.date ? 1 : 0);
-  if (m.led) { m.led.emissive.setRGB(.1, busy ? .1 : 1, .2); m.led.emissiveIntensity = .35 / expo; }
+  if (m.led) { m.led.emissive.setRGB(.1, busy ? .1 : 1, .2); m.led.emissiveIntensity = .35 / expo * (1 - near); }
   aim(m, head.getWorldPosition(eyeAt), near, field);
   const key = `${world.yaw.toFixed(5)},${world.pitch.toFixed(5)}`, moved = key !== lastLook; lastLook = key; idle = moved || dragging || k !== goal ? 0 : idle + dt; const loading = !world.stream(look, viewOf(cam, roll, true)); if (loading) seen = 3; else if (seen) seen--;
   const again = fresh || moved || world.isVideo || loading || seen > 0; lazy++;

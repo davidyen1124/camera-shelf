@@ -22,11 +22,19 @@ const wanted = new Map<string, 'loading' | 'ready' | 'failed'>();
 const WORLD = `
 uniform sampler2D base,video,idx; uniform sampler2DArray tiles; uniform mat3 rot; uniform vec2 tanF,crop; uniform mat2 turn;
 uniform float isVideo,lod,ss; uniform vec2 px;
+vec3 raw(vec2 w){
+  vec2 q=vec2(fract(w.x)*16.,clamp(w.y,0.,.99999)*8.), t=floor(q); vec4 i=texelFetch(idx,ivec2(t),0);
+  if(lod<1.5&&i.r<.99) return textureLod(tiles,vec3(((q-t)*1024.+2.)/1028.,floor(i.r*255.+.5)),0.).rgb;
+  return textureLod(base,w,max(lod-2.,0.)).rgb;
+}
 vec3 place(vec2 p){
   vec3 d=normalize(rot*vec3(p*tanF,-1.)); float u=atan(d.x,-d.z)/(2.*PI)+.5, v=acos(clamp(d.y,-1.,1.))/PI;
-  vec2 q=vec2(fract(u)*16.,min(v,.99999)*8.), t=floor(q); vec4 i=texelFetch(idx,ivec2(t),0);
-  if(lod<1.5&&i.r<.99) return dec(textureLod(tiles,vec3(((q-t)*1024.+2.)/1028.,floor(i.r*255.+.5)),0.).rgb);
-  return dec(textureLod(base,vec2(u,v),max(lod-2.,0.)).rgb);
+  vec3 e=raw(vec2(u,v)); float m=max(e.r,max(e.g,e.b));
+  if(m>.8){ /* close to white the files have few steps left: smooth them, but never across an edge */
+    vec3 a=e; float n=1.; float R=(lod<1.5?.0011:.0034);
+    for(int k=1;k<=14;k++){ float f=float(k), g=f*2.39996; vec3 c=raw(vec2(u,v)+vec2(cos(g),2.*sin(g))*R*sqrt(f/14.)); vec3 d=c-e; float w=exp(-dot(d,d)*900.); a+=c*w; n+=w; }
+    e=mix(e,a/n,smoothstep(.8,.88,m)); }
+  return dec(e);
 }
 /* a phone or laptop has already made a contrasty picture of the light: take its contrast out, open the highlights up again */
 vec3 seen(vec2 p){

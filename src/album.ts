@@ -4,7 +4,7 @@ import { $, say } from './ui';
 /** The photos on a table. */
 let list: Photo[] = [], open: Photo | null = null; const urls = new Map<string, string>();
 const url = (p: Photo) => { const k = `${p.id}/${p.film}`; let u = urls.get(k); if (!u) { u = URL.createObjectURL(p.card); urls.set(k, u); } return u; };
-const label = (p: Photo) => `${CAMS.find(c => c.id === p.cam)!.name}, ${FILMS[p.film].name}`;
+const label = (p: Photo) => [...new Set([CAMS.find(c => c.id === p.cam)!.name, FILMS[p.film].name])].join(', ');
 export const album = {
   onFilm: (_: Photo) => {}, onClose: () => {},
   async load() { try { list = await all(); } catch { list = []; } this.badge(); return list; },

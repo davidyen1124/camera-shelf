@@ -25,7 +25,7 @@ export function inHand(b: Body, roll: number, tilt: number, aspect: number, a: A
 /** how much of the finder picture fits in its glass from distance z (1 = all of it): a round eyepiece has to hold the corners too */
 export const fits = (b: Body, f: THREE.Vector2, z: number) => Math.min(1, b.round ? b.hw * .86 / z / f.length() : Math.min(b.hw * .985 / z / f.x, b.hh * .985 / z / f.y));
 export function raised(b: Body, kind: Finder, roll: number, field: THREE.Vector2, aspect: number, a: Area): Pose {
-  const up = Math.abs(Math.sin(roll)) > .5, fill = b.lamp && up ? .925 : .965;
+  const up = Math.abs(Math.sin(roll)) > .5, fill = b.lamp ? .925 : .965;
   if (kind === 'eye') {
     const [x, y] = up ? [field.y, field.x] : [field.x, field.y];
     return { q: turn(roll, 0), at: b.glass.clone(), d: b.eye * fits(b, field, b.eye), tanY: Math.max(y / (fill * a.ay), x / (fill * a.ax * aspect)), down: 0 };
