@@ -1,0 +1,11 @@
+node_modules/
+dist/
+research/
+blender/build/
+.venv/
+*.blend1
+.DS_Store
+art/raw/
+.dev.*
+.qa/
+__pycache__/

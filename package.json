@@ -1,0 +1,22 @@
+{
+  "name": "camera-shelf",
+  "description": "Real old cameras in 3D that take photos the way each one did",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5870 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5871 --strictPort",
+    "check": "tsc --noEmit && node Tools/check.mjs",
+    "deploy": "npm run build && npx -y wrangler pages deploy dist --project-name=camerashelf --branch=main --commit-dirty=true"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.6"
+  }
+}

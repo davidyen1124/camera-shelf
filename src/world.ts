@@ -1,0 +1,182 @@
+import * as THREE from 'three';
+import { Pass, bitmap, gl, light, none, phone, plain, renderer } from './gpu';
+
+/** Where you are: a real place kept as light (Poly Haven HDR), or your own camera. */
+export type Place = { id: string; name: string; yaw: number; pitch: number; ev: number; room: number };
+export const PLACES: Place[] = [
+  { id: 'christmas', name: 'Christmas room', yaw: 49, pitch: -4, ev: 7, room: 4 },
+  { id: 'venice', name: 'Venice', yaw: 14, pitch: 0, ev: 10, room: 40 },
+  { id: 'square', name: 'Night square', yaw: 60, pitch: 2, ev: 4, room: 25 },
+  { id: 'street', name: 'London street', yaw: 50, pitch: 2, ev: 14, room: 40 },
+  { id: 'park', name: 'Autumn park', yaw: 30, pitch: 3, ev: 13, room: 12 },
+  { id: 'studio', name: "Painter's room", yaw: 38, pitch: 0, ev: 8, room: 3.5 },
+];
+
+const LAYERS = phone ? 14 : 24, TX = 16, TY = 8, SIZE = 1028;
+const index = new Uint8Array(TX * TY * 4).fill(255);
+const indexTex = new THREE.DataTexture(index, TX, TY); indexTex.needsUpdate = true;
+let tiles: THREE.DataArrayTexture | null = null;
+const slots: { key: string; used: number; x: number; y: number }[] = [];
+const wanted = new Map<string, 'loading' | 'ready' | 'failed'>();
+
+const WORLD = `
+uniform sampler2D base,video,idx; uniform sampler2DArray tiles; uniform mat3 rot; uniform vec2 tanF,crop; uniform mat2 turn;
+uniform float isVideo,lod,ss; uniform vec2 px;
+vec3 place(vec2 p){
+  vec3 d=normalize(rot*vec3(p*tanF,-1.)); float u=atan(d.x,-d.z)/(2.*PI)+.5, v=acos(clamp(d.y,-1.,1.))/PI;
+  vec2 q=vec2(fract(u)*16.,min(v,.99999)*8.), t=floor(q); vec4 i=texelFetch(idx,ivec2(t),0);
+  if(lod<1.5&&i.r<.99) return dec(textureLod(tiles,vec3(((q-t)*1024.+2.)/1028.,floor(i.r*255.+.5)),0.).rgb);
+  return dec(textureLod(base,vec2(u,v),max(lod-2.,0.)).rgb);
+}
+/* a phone or laptop has already made a contrasty picture of the light: take its contrast out, open the highlights up again */
+vec3 seen(vec2 p){
+  vec2 q=(turn*p)*crop; vec3 l=toLin(texture(video,vec2(.5+q.x*.5,.5-q.y*.5)).rgb);
+  l=l/(1.-.78*pow(l,vec3(2.2))); return .18*pow(max(l,vec3(.0008))/.18,vec3(.80));
+}
+void main(){
+  vec2 p=uv*2.-1.; vec3 s=vec3(0.);
+  if(isVideo>.5) s=seen(p);
+  else if(ss>.5){ for(int k=0;k<4;k++){ vec2 o=(vec2(float(k&1),float(k>>1))-.5)*.5; s+=place(p+o*2.*px); } s*=.25; }
+  else s=place(p);
+  O=vec4(min(s,vec3(200.)),1.);
+}`;
+const worldU = {
+  base: { value: none as THREE.Texture }, video: { value: none as THREE.Texture }, idx: { value: indexTex }, tiles: { value: null as THREE.Texture | null },
+  rot: { value: new THREE.Matrix3() }, tanF: { value: new THREE.Vector2(1, 1) }, crop: { value: new THREE.Vector2(1, 1) }, turn: { value: new Float32Array([1, 0, 0, 1]) },
+  isVideo: { value: 0 }, lod: { value: 0 }, ss: { value: 0 }, px: { value: new THREE.Vector2() },
+};
+const worldPass = new Pass(WORLD, worldU);
+
+/** Light from every side, for the camera in your hands. */
+const skyU = { map: { value: none as THREE.Texture }, isVideo: { value: 0 }, gain: { value: 1 } };
+const sky = new THREE.Scene();
+sky.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: skyU,
+  vertexShader: 'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float isVideo,gain;
+  void main(){ vec3 n=normalize(d); vec3 c;
+    if(isVideo>.5){ float f=smoothstep(-1.,.9,abs(n.z)); vec2 q=clamp(n.xy/(abs(n.z)+.35)*.6,-1.,1.);
+      c=texture2D(map,vec2(.5+q.x*.5,.5-q.y*.5)).rgb; c=pow(c,vec3(2.2)); c=c/(1.-.78*pow(c,vec3(2.2))); c=mix(vec3(.12),c,.35+.65*f); c*=1.+.5*max(n.y,0.); }
+    else { vec2 u=vec2(atan(n.x,-n.z)/6.2831853+.5,acos(clamp(n.y,-1.,1.))/3.14159265); vec3 t=pow(textureLod(map,u,0.).rgb,vec3(2.2)); c=t/max(1.-t,.0075); }
+    gl_FragColor=vec4(min(c*gain,vec3(120.)),1.); }`,
+})));
+const pmrem = new THREE.PMREMGenerator(renderer);
+let env: THREE.WebGLRenderTarget | null = null;
+
+export type Look = { m: THREE.Matrix4; roll: number };
+/** fovX/fovY: what lands on the film. A finder shows a little more (1 / fm). */
+export type View = { fovX: number; fovY: number; roll: number; finder: boolean; fm: number };
+
+class World {
+  place = PLACES[0]; video: HTMLVideoElement | null = null; facing: 'user' | 'environment' = 'user';
+  yaw = 0; pitch = 0; onEnv = (_: THREE.Texture) => {}; private baseTex: THREE.Texture | null = null; private tick = 0; private gen = 0;
+  get isVideo() { return !!this.video; }
+  /** the first picture on screen; the tiles follow */
+  async go(p: Place) {
+    const g = ++this.gen, root = `./places/${p.id}/`;
+    const [b, e] = await Promise.all([bitmap(root + 'base.webp'), bitmap(root + 'env.webp')]);
+    if (g !== this.gen) { b.close(); e.close(); return false; }
+    this.stopVideo(); this.place = p; this.yaw = p.yaw * Math.PI / 180; this.pitch = p.pitch * Math.PI / 180;
+    index.fill(255); indexTex.needsUpdate = true; slots.length = 0; wanted.clear();
+    this.baseTex?.dispose();
+    const t = plain(new THREE.Texture(b as unknown as HTMLImageElement), true); t.wrapS = THREE.RepeatWrapping; this.baseTex = t; worldU.base.value = t; worldU.isVideo.value = 0;
+    const et = plain(new THREE.Texture(e as unknown as HTMLImageElement)); et.wrapS = THREE.RepeatWrapping; skyU.map.value = et; skyU.isVideo.value = 0; this.light(); et.dispose();
+    return true;
+  }
+  light() {
+    const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+    const n = pmrem.fromScene(sky, 0, .1, 100); renderer.toneMapping = tm;
+    env?.dispose(); env = n; this.onEnv(n.texture);
+  }
+  async useCamera(facing: 'user' | 'environment') {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+    const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = s; await v.play();
+    this.gen++; this.stopVideo(); this.video = v; const real = s.getVideoTracks()[0].getSettings().facingMode; this.facing = (real as 'user') || facing;
+    const t = new THREE.VideoTexture(v); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    worldU.video.value = t; worldU.isVideo.value = 1; skyU.map.value = t; skyU.isVideo.value = 1; this.yaw = this.pitch = 0;
+    await new Promise(r => setTimeout(r, 120)); this.light();
+  }
+  stopVideo() {
+    if (!this.video) return;
+    (this.video.srcObject as MediaStream).getTracks().forEach(t => t.stop()); (worldU.video.value as THREE.Texture).dispose(); worldU.video.value = none; this.video = null; worldU.isVideo.value = 0;
+  }
+  /** the light that falls on a frame: `look` is where the photographer faces */
+  draw(to: THREE.WebGLRenderTarget, look: THREE.Matrix4, v: View, o: { mirror?: boolean; ss?: boolean; blur?: number } = {}) {
+    const m = v.finder ? v.fm : 1, c = Math.cos(v.roll), s = Math.sin(v.roll);
+    if (this.video) {
+      const V = this.video.videoWidth / Math.max(1, this.video.videoHeight), A = v.fovX / v.fovY, up = Math.abs(s) > .5, a = up ? 1 / A : A;
+      let cx = 1, cy = 1; if (a > V) cy = V / a; else cx = a / V;   // the frame inside the video, as it stands on the screen
+      const k = v.finder ? 1 : v.fm; worldU.crop.value.set(cx * k * (o.mirror ? -1 : 1), cy * k);
+      const T = worldU.turn.value; T[0] = c; T[1] = s; T[2] = -s; T[3] = c;
+    }
+    const R = new THREE.Matrix4().copy(look).multiply(new THREE.Matrix4().makeRotationZ(v.roll));
+    if (o.mirror && !this.video) R.multiply(new THREE.Matrix4().makeScale(-1, 1, 1));
+    worldU.rot.value.setFromMatrix4(R); worldU.tanF.value.set(Math.tan(v.fovX / 2) / m, Math.tan(v.fovY / 2) / m);
+    const per = 16384 * (2 * Math.atan(worldU.tanF.value.x)) / (2 * Math.PI) / to.width;
+    worldU.lod.value = Math.max(0, Math.log2(per)) + (o.blur || 0); worldU.ss.value = o.ss ? 1 : 0; worldU.px.value.set(1 / to.width, 1 / to.height);
+    worldPass.run(to);
+  }
+  /** which sharp tiles a frame needs, nearest to the middle first */
+  need(look: THREE.Matrix4, v: View) {
+    const out = new Map<string, number>(), d = new THREE.Vector3(), R = new THREE.Matrix4().copy(look).multiply(new THREE.Matrix4().makeRotationZ(v.roll));
+    const tx = Math.tan(v.fovX / 2), ty = Math.tan(v.fovY / 2);
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
+      d.set(i / 4 * tx, j / 4 * ty, -1).transformDirection(R);
+      const u = Math.atan2(d.x, -d.z) / (2 * Math.PI) + .5, w = Math.acos(Math.max(-1, Math.min(1, d.y))) / Math.PI;
+      const k = `${Math.min(15, Math.floor(u * 16))}_${Math.min(7, Math.floor(w * 8))}`; out.set(k, Math.min(out.get(k) ?? 99, i * i + j * j));
+    }
+    return [...out.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]).slice(0, LAYERS);
+  }
+  stream(look: THREE.Matrix4, v: View) {
+    if (this.video) return true;
+    const n = this.need(look, v); this.tick++; let ok = true, busy = 0; for (const s of wanted.values()) if (s === 'loading') busy++;
+    for (const k of n) {
+      const st = wanted.get(k); const sl = slots.find(s => s.key === k); if (sl) sl.used = this.tick;
+      if (st !== 'ready' && st !== 'failed') ok = false;
+      if (!st && busy < 4) { busy++; void this.tile(k); }
+    }
+    return ok;
+  }
+  private async tile(k: string) {
+    const g = this.gen; wanted.set(k, 'loading');
+    try {
+      const b = await bitmap(`./places/${this.place.id}/t/${k}.webp`); if (g !== this.gen) { b.close(); return; }
+      if (!tiles) {
+        tiles = new THREE.DataArrayTexture(null, SIZE, SIZE, LAYERS); tiles.format = THREE.RGBAFormat; tiles.type = THREE.UnsignedByteType; tiles.minFilter = tiles.magFilter = THREE.LinearFilter; tiles.generateMipmaps = false; tiles.source.dataReady = false; tiles.needsUpdate = true;
+        renderer.initTexture(tiles); worldU.tiles.value = tiles;
+      }
+      let z = slots.length; if (z >= LAYERS) { z = slots.reduce((a, s, i) => s.used < slots[a].used ? i : a, 0); const o = slots[z]; wanted.delete(o.key); index[(o.y * TX + o.x) * 4] = 255; }
+      const h = (renderer.properties.get(tiles) as { __webglTexture: WebGLTexture }).__webglTexture;
+      renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, h);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, z, SIZE, SIZE, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close();
+      const [x, y] = k.split('_').map(Number); slots[z] = { key: k, used: this.tick, x, y }; index[(y * TX + x) * 4] = z; indexTex.needsUpdate = true; wanted.set(k, 'ready');
+    } catch { if (g === this.gen) wanted.set(k, 'failed'); }
+  }
+}
+export const world = new World();
+
+/** The place behind the camera, a little out of focus. */
+const bgA = light(4, 4), bgB = light(4, 4);
+const blurPass = new Pass(`uniform sampler2D t; uniform vec2 d; void main(){ vec3 s=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float g=exp(-float(i*i)/14.); s+=texture(t,uv+d*float(i)).rgb*g; w+=g; } O=vec4(s/w,1.); }`, { t: { value: none as THREE.Texture }, d: { value: new THREE.Vector2() } });
+const showMat = new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false, transparent: true, uniforms: { t: { value: none as THREE.Texture }, dim: { value: 1 }, alpha: { value: 1 } },
+  vertexShader: 'varying vec2 u; void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform float dim,alpha; void main(){ gl_FragColor=vec4(texture2D(t,u).rgb*dim,alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.; }`,
+});
+const showScene = new THREE.Scene(); { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), showMat); m.frustumCulled = false; showScene.add(m); }
+const flat = new THREE.Camera();
+export function backdrop(look: THREE.Matrix4, fovY: number, aspect: number, dim: number, mirror: boolean, fresh = true, alpha = 1) {
+  const h = 420, w = Math.round(h * aspect); if (bgA.width !== w || bgA.height !== h) { bgA.setSize(w, h); bgB.setSize(w, h); fresh = true; }
+  if (fresh) {
+  world.draw(bgA, look, { fovX: 2 * Math.atan(Math.tan(fovY / 2) * aspect), fovY, roll: 0, finder: false, fm: 1 }, { mirror, blur: 1 });
+  for (const s of [1, 2.2]) {
+    blurPass.u.t.value = bgA.texture; blurPass.u.d.value.set(s / w, 0); blurPass.run(bgB);
+    blurPass.u.t.value = bgB.texture; blurPass.u.d.value.set(0, s / h); blurPass.run(bgA);
+  } }
+  showMat.uniforms.t.value = bgA.texture; showMat.uniforms.dim.value = dim; showMat.uniforms.alpha.value = alpha;
+  renderer.setRenderTarget(null); renderer.render(showScene, flat);
+}

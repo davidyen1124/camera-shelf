@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Camera Shelf</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Six old cameras you can hold, look through and take real pictures with.">
+<link rel="icon" href="./icon.png">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The camera in your hands"></canvas>
+<button id="look" class="spot" aria-label="Look through the finder"></button>
+<button id="press" class="spot" aria-label="Shutter button on the camera" tabindex="-1"></button>
+<div id="white"></div>
+<p id="load" role="status">Loading</p>
+<p id="say" role="status"></p>
+
+<header>
+  <button id="mine"><svg><use href="#i-cam"/></svg><span>My camera</span></button>
+  <button id="flip" hidden aria-label="Switch to the other camera"><svg><use href="#i-flip"/></svg></button>
+  <button id="where" aria-haspopup="dialog"><span id="placename"></span><svg class="s"><use href="#i-down"/></svg></button>
+  <i></i>
+  <button id="turn" aria-label="Turn the camera"><svg><use href="#i-turn"/></svg></button>
+  <button id="sound" aria-label="Sound" aria-pressed="true"><svg><use href="#i-sound"/></svg></button>
+</header>
+
+<footer>
+  <button id="photos"><span class="pic"><svg><use href="#i-photos"/></svg></span><b>Photos</b></button>
+  <button id="film" aria-haspopup="dialog"><span class="pic"><svg><use href="#i-film"/></svg></span><b id="filmname"></b></button>
+  <button id="shutter" aria-label="Take a picture"><span></span></button>
+  <button id="flash" aria-pressed="false"><span class="pic"><svg><use href="#i-flash"/></svg></span><b>Flash off</b></button>
+  <button id="cameras"><span class="pic"><svg><use href="#i-shelf"/></svg></span><b>Cameras</b></button>
+</footer>
+
+<div id="shelfbar" hidden><p id="shelfname" role="status"></p><div id="dots"></div><button id="take">Take it</button></div>
+
+<dialog id="places" aria-label="Places"><div class="grid" id="placegrid"></div></dialog>
+<dialog id="films" aria-label="Films"><ul id="filmlist"></ul><label id="daterow"><span>Date on the photo</span><input type="checkbox" role="switch" id="date"></label></dialog>
+
+<section id="album" hidden aria-label="Photos">
+  <div class="top"><button id="albumback" aria-label="Back to the camera"><svg><use href="#i-back"/></svg></button><h1>Photos</h1></div>
+  <p id="empty">No photos yet</p>
+  <div id="table"></div>
+  <div id="one" hidden>
+    <div class="top"><button id="oneback" aria-label="Back to all photos"><svg><use href="#i-back"/></svg></button><h2 id="onename"></h2></div>
+    <figure><img id="big" alt=""></figure>
+    <div class="acts"><button id="save"><svg><use href="#i-save"/></svg>Save</button><button id="refilm"><svg><use href="#i-film"/></svg>Change film</button><button id="bin"><svg><use href="#i-bin"/></svg><span>Delete</span></button></div>
+  </div>
+</section>
+
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1.3 1.3 0 0 1 1.3 1.3v8.4A1.3 1.3 0 0 1 20 19H4a1.3 1.3 0 0 1-1.3-1.3V9.300A1.3 1.3 0 0 1 4 8z"/><circle cx="12" cy="13.200" r="3.600"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.500L20 8.500M20 4v4.500h-4.500M20 13a8 8 0 0 1-14 4.500L4 15.500M4 20v-4.500h4.500"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><rect x="8" y="3.500" width="8" height="13" rx="1.600"/><path d="M4 13.500a8.300 8.300 0 0 0 7 7M11 20.500l-2.600-.200M11 20.500l-.700-2.500"/><path d="M20 13.500v2.500"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+  <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3.500" y="7" width="14" height="12.500" rx="1.500"/><path d="M7 4.500h12a1.500 1.500 0 0 1 1.500 1.500v10M4 17l4-4.500 3 3 2.200-2 4 4"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><path d="M4 7h8v12H4zM6 7V4.500h4V7M12 9.500h8.500v9H12M14.500 9.500v2M17.500 9.500v2M14.500 16.500v2M17.500 16.500v2"/></symbol>
+  <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 3L5.500 13.500H11L10 21l8-11h-5.500z"/></symbol>
+  <symbol id="i-shelf" viewBox="0 0 24 24"><path d="M3 18.500h18M5.500 18.500v3M18.500 18.500v3"/><rect x="4" y="11" width="7" height="5.500" rx="1"/><circle cx="7.500" cy="13.800" r="1.300"/><rect x="13.500" y="8" width="6.500" height="8.500" rx="1"/><circle cx="16.700" cy="12.600" r="1.700"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.800L12 15.300l4.500-4.500M5 19.500h14"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M9.500 7V4.500h5V7M7 7l.800 12.500h8.400L17 7"/></symbol>
+</svg>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { renderer } from './gpu';
+import type { Cam } from './cameras';
+import type { Body } from './pose';
+import { eyeMat, eyeU, glassMat, lcdMat } from './finder';
+import { sheet, digits } from './draw';
+import { standin } from './standin';
+
+/** The camera models: load once, find the moving parts, press and wind them. */
+type Meta = { wind?: { axis: [number, number, number]; angle: number }; shutter?: number };
+export type Model = Body & {
+  cam: Cam; root: THREE.Group; part: (n: string) => THREE.Object3D | null; press: number; wound: number; spin: number; meta: Meta;
+  rest: Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion }>; face: THREE.Mesh | null; led: THREE.MeshStandardMaterial | null; dial: ReturnType<typeof sheet> | null;
+};
+const ktx = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx);
+export const glb = (url: string) => loader.loadAsync(url);
+let metas: Promise<Record<string, Meta>> | null = null; const models = new Map<string, Promise<Model>>();
+
+export function model(cam: Cam) {
+  let m = models.get(cam.id);
+  if (!m) { m = load(cam); m.catch(() => models.delete(cam.id)); models.set(cam.id, m); }
+  return m;
+}
+async function load(cam: Cam): Promise<Model> {
+  metas ??= fetch('./m/cameras.json').then(r => r.json()).catch(() => ({}));
+  const meta = (await metas)[cam.id] || {}; let root: THREE.Group;
+  try { root = (await glb(`./m/${cam.id}.glb`)).scene; } catch { root = standin(cam); }
+  root.updateMatrixWorld(true);
+  const part = (n: string) => root.getObjectByName(n) ?? null, mesh = (o: THREE.Object3D | null) => { let r: THREE.Mesh | null = null; o?.traverse(c => { if (!r && (c as THREE.Mesh).isMesh) r = c as THREE.Mesh; }); return r as THREE.Mesh | null; };
+  const rest = new Map(); for (const n of ['shutter', 'wind']) { const o = part(n); if (o) rest.set(o, { p: o.position.clone(), q: o.quaternion.clone() }); }
+  const face = mesh(part(cam.finder === 'eye' ? 'eyeglass' : 'screen')); const glass = new THREE.Vector3(); let hw = .02, hh = .015, eye = .017;
+  if (face) {
+    const b = new THREE.Box3().setFromObject(face), s = b.getSize(new THREE.Vector3()); b.getCenter(glass); hw = s.x / 2; hh = (cam.finder === 'glass' ? s.z : s.y) / 2;
+    face.material = cam.finder === 'eye' ? eyeMat : cam.finder === 'lcd' ? lcdMat : glassMat;
+  }
+  const e = part('eye'); if (e) eye = e.getWorldPosition(new THREE.Vector3()).z - glass.z;
+  let dial = null; const cm = mesh(part('counter')); if (cm) { dial = sheet(128, 96); dial.t.colorSpace = THREE.SRGBColorSpace; cm.material = new THREE.MeshStandardMaterial({ map: dial.t, roughness: .5 }); }
+  const lm = mesh(part('led')); let led: THREE.MeshStandardMaterial | null = null; if (lm) { led = (lm.material as THREE.MeshStandardMaterial).clone(); lm.material = led; }
+  const box = new THREE.Box3().setFromObject(part('body') ?? root);
+  return { cam, root, part, press: 0, wound: 0, spin: 0, meta, rest, face, led, dial, box, glass, hw, hh, eye };
+}
+
+const v = new THREE.Vector3(), q = new THREE.Quaternion();
+/** press: 0…1, spin: 0…1 of one winding */
+export function pose(m: Model) {
+  const s = m.part('shutter'), w = m.part('wind');
+  if (s) { const r = m.rest.get(s)!; s.position.copy(r.p).add(v.set(0, -1, 0).applyQuaternion(r.q).multiplyScalar(m.press * (m.meta.shutter ?? .0012))); }
+  if (w && m.meta.wind) { const r = m.rest.get(w)!; w.quaternion.copy(r.q).multiply(q.setFromAxisAngle(v.fromArray(m.meta.wind.axis), m.meta.wind.angle * m.spin)); }
+}
+export function count(m: Model, n: number) {
+  const d = m.dial; if (!d) return; const c = d.c, lcd = m.cam.id === 'compact';
+  c.fillStyle = lcd ? '#8d9784' : m.cam.id === 'instant' ? '#141414' : '#e9e4d6'; c.fillRect(0, 0, d.w, d.h); c.fillStyle = lcd ? '#20241f' : m.cam.id === 'instant' ? '#f1efe8' : '#1a1a1a';
+  if (lcd) digits(c, String(n).padStart(2, ' '), 26, 20, 54, 30, 8); else { c.font = '600 64px "Helvetica Neue",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), d.w / 2, d.h / 2 + 4); }
+  d.t.needsUpdate = true;
+}
+/** which way the glass looks, for the picture behind it */
+export function aim(m: Model, eye: THREE.Vector3, near: number, field: THREE.Vector2) {
+  const g = v.copy(m.glass).applyMatrix4(m.root.matrixWorld).sub(eye), M = m.root.matrixWorld.elements;
+  const x = g.x * M[0] + g.y * M[1] + g.z * M[2], y = g.x * M[4] + g.y * M[5] + g.z * M[6], z = -(g.x * M[8] + g.y * M[9] + g.z * M[10]), k = 1 - near;
+  eyeU.ax.value.setFromMatrix4(m.root.matrixWorld); eyeU.aim.value.set(x / z * k, y / z * k); eyeU.near.value = near;
+  // far away the whole picture still sits inside the glass
+  const f = Math.min(1, m.hw * .985 / z / field.x, m.hh * .985 / z / field.y); eyeU.field.value.copy(field).multiplyScalar(f);
+}
