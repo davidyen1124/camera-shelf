@@ -9,6 +9,7 @@ Desktop: `node Tools/play.mjs` (silent, GPU). Phone: Safari on this site's iPhon
 ## Every camera (six)
 - [ ] In hand → fills the free part of the screen, nothing under the bars, looks like a real object
 - [ ] Tap the finder → the eye moves in, the picture fills the screen, frame lines sit right; tap → back in hand
+- [ ] iPhone, silent mode on: the shutter is heard (`navigator.audioSession.type` is `playback`; with the sound button off it is `ambient`)
 - [ ] Shutter (button, the 3D shutter, Space) → button goes down, sound, finder blinks, the photo lands in Photos
 - [ ] Upright and level (Turn) → the photo has the same way up as the preview
 - [ ] Each film → its own look; the list shows the current view on each film
@@ -30,6 +31,7 @@ Desktop: `node Tools/play.mjs` (silent, GPU). Phone: Safari on this site's iPhon
 
 ## Sizes
 - [ ] phone, phone-l, duo-out, duo-out-l, duo-in, duo-in-l, laptop, short, wide, narrow: nothing cut off or overlapping
+- [ ] The same with every list, the shelf and one photo open (`page.addScriptTag({ path: 'Tools/layout.js' })`, then `__layout()` names what is cut off or covered). In real Safari the open Duo on its side shows only 951 x 537, less than the browser test
 - [ ] Turning the phone in every view keeps the view
 
 ## Must never happen

@@ -34,8 +34,8 @@ Not in this round: movie cameras, half-frame, 3D, fisheye.
 
 ## How a photo is made (the order real light takes)
 scene light (HDR) → lens (field softness, fringes, distortion, vignette, flash) → glow and halation in the film base →
-**map A: light → dye density on the negative** → grain added to the density, as strong as the datasheet says for that
-density → **map B: density → print paper / slide / instant picture** → date, border, mount.
+**map A: light → dye density on the negative** → grain added to the density. Only Cinema 500, Slide 100 and Mono 400
+have a grain curve of their own; the other films borrow one (Kodak 5207, Slide 100) with a strength set by eye → **map B: density → print paper / slide / instant picture** → date, border, mount.
 Maps come from the film makers' published datasheets through `spectral_film_lut` (MIT). The digital camera has no
 published map: its look is our own model.
 

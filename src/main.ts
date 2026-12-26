@@ -34,6 +34,7 @@ function fit() {
   if (w !== W || H2 !== H) { W = w; H = H2; aspect = W / H; renderer.setSize(W, H, false); }
   const side = f.height > f.width, x0 = 6, x1 = side ? f.left - 4 : w - 6, y0 = t.bottom + 4, y1 = side ? h - 6 : f.top - 6;
   area.ax = (x1 - x0) / W; area.ay = (y1 - y0) / H; area.cx = (x0 + x1) / W - 1; area.cy = 1 - (y0 + y1) / H; fresh = true;
+  shelf.free.cy = 1 - (side ? h : f.bottom + 10) / H;   // the canvas reaches under Safari's bars: the shelf stands in the middle of what you see
 }
 let dpr = Math.min(devicePixelRatio, phone ? 2.5 : 2); renderer.setPixelRatio(dpr);
 new ResizeObserver(() => fit()).observe(canvas); addEventListener('resize', fit);
@@ -149,7 +150,7 @@ let way = 0, dir = 0; const sp = new THREE.Vector3(), sq = new THREE.Quaternion(
 function onShelf(dt: number) {
   shelf.draw(dt, aspect); if (!dir || !m) return; way = Math.max(0, Math.min(1, way + dir * dt / 1.15)); shelf.shade(m.cam.id, Math.max(0, .999 - way * 3.2)); const e = ease(way), h = inHand(m, roll, cam.tilt, aspect, area), expo = 2 ** (-.8 * stops);
   look.makeRotationFromEuler(E.set(world.pitch, -world.yaw, 0)); if (world.isVideo) look.identity(); headLook.copy(look).multiply(new THREE.Matrix4().makeRotationX(-cam.tilt)); head.quaternion.setFromRotationMatrix(headLook);
-  for (const n of ['ax', 'ay', 'cx', 'cy'] as const) here[n] = (n[0] === 'a' ? 1 : 0) * (1 - e) + area[n] * e; lens(head, Math.exp(Math.log(shelf.tanY) * (1 - e) + Math.log(h.tanY) * e), aspect, here);
+  for (const n of ['ax', 'ay', 'cx', 'cy'] as const) here[n] = shelf.free[n] * (1 - e) + area[n] * e; lens(head, Math.exp(Math.log(shelf.tanY) * (1 - e) + Math.log(h.tanY) * e), aspect, here);
   place(h, rig); sway.position.set(0, 0, 0); sway.quaternion.identity(); m.root.position.set(0, 0, 0); m.root.quaternion.identity(); shelf.seen(m, sp, sq); const lift = Math.sin(Math.PI * Math.min(1, way * 1.25)) * .05;
   const z = -Math.exp(Math.log(-sp.z) * (1 - e) + Math.log(-rig.position.z) * e); rig.position.set(sp.x + (rig.position.x - sp.x) * e, sp.y + (rig.position.y - sp.y) * e + lift, z); rig.quaternion.copy(sq.slerp(rig.quaternion, ease(Math.max(0, Math.min(1, (way - .12) / .8)))));
   const a = ease(Math.max(0, Math.min(1, (way - .3) / .45))); if (a > 0) { world.stream(look, viewOf(cam, roll, true)); renderer.toneMappingExposure = expo; backdrop(headLook, .84, aspect, .86, selfie(), true, a); }

@@ -37,7 +37,7 @@ const X = (i: number) => slots.get(CAMS[i].id)?.position.x ?? 0;
 const rel = new THREE.Matrix4(), pa = new THREE.Vector3(), qa = new THREE.Quaternion(), sc = new THREE.Vector3();
 
 export const shelf = {
-  onPick: (_: Cam) => {}, u: 0, busy: false, get env() { return env; }, get tanY() { return tanY; },
+  onPick: (_: Cam) => {}, free, u: 0, busy: false, get env() { return env; }, get tanY() { return tanY; },
   /** everything loaded and on the GPU; the page calls it early, in quiet moments */
   prepare() {
     if (!ready) { ready = (async () => { await load(); await Promise.all(CAMS.map(async c => { try { stand(await model(c, true)); } catch { /* its place stays empty */ } })); await warm(scene, cam, scene); })(); ready.catch(() => { ready = null; scene.clear(); models.clear(); shadows.clear(); slots.clear(); }); }
@@ -65,11 +65,11 @@ export const shelf = {
 $('dots').append(...CAMS.map((c, i) => { const b = document.createElement('button'); b.dataset.id = c.id; b.setAttribute('aria-label', c.name); b.onclick = () => { if (!shelf.busy) shelf.to(i); }; return b; }));
 /* swipe, tap */
 canvas.addEventListener('pointerdown', e => { if (!document.body.classList.contains('onshelf') || shelf.busy || !e.isPrimary) return; drag = true; x1 = e.clientX; moved = 0; tm = e.timeStamp; v = 0; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; const d = e.clientX - x1, s = 2 * 1.05 * tanY * (innerWidth / innerHeight) / innerWidth / .26; x1 = e.clientX; moved += Math.abs(d); const dt = Math.max(.008, (e.timeStamp - tm) / 1000); tm = e.timeStamp; at -= d * s; v = v * .5 - d * s / dt * .5; at = Math.max(-.4, Math.min(CAMS.length - .6, at)); });
+canvas.addEventListener('pointermove', e => { if (!drag) return; const d = e.clientX - x1, s = 2 * 1.05 * tanY / canvas.clientHeight / .26; x1 = e.clientX; moved += Math.abs(d); const dt = Math.max(.008, (e.timeStamp - tm) / 1000); tm = e.timeStamp; at -= d * s; v = v * .5 - d * s / dt * .5; at = Math.max(-.4, Math.min(CAMS.length - .6, at)); });
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 canvas.addEventListener('pointerup', e => {
   if (!drag) return; drag = false; if (moved > 9) { shelf.to(Math.max(0, Math.min(CAMS.length - 1, Math.round(at + Math.max(-1, Math.min(1, v * .18)))))); return; }
-  ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, cam); let best = -1, near = 1e9; slots.forEach((g, id) => { const h = ray.intersectObject(g, true)[0]; if (h && h.distance < near) { near = h.distance; best = CAMS.findIndex(c => c.id === id); } });
+  ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2); ray.setFromCamera(ptr, cam); let best = -1, near = 1e9; slots.forEach((g, id) => { const h = ray.intersectObject(g, true)[0]; if (h && h.distance < near) { near = h.distance; best = CAMS.findIndex(c => c.id === id); } });
   if (best < 0) return; if (best === want) shelf.onPick(CAMS[best]); else shelf.to(best);
 });
 canvas.addEventListener('pointercancel', () => { if (drag) { drag = false; shelf.to(Math.max(0, Math.min(CAMS.length - 1, Math.round(at)))); } });
