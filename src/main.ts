@@ -18,7 +18,7 @@ import type { Photo } from './store';
 /* ---------- what is going on ---------- */
 let cam: Cam = CAMS.find(c => c.id === mem.get('cam', 'digital')) ?? CAMS[2], m: Model | null = null;
 let level = mem.get('level', '') as '' | 'yes' | 'no', roll = 0, k = 0, goal = 0, flash = false, date = mem.get('date', 'on') === 'on';
-let stops = 0, metered = false, busy = false, blink = 0, review = 0, mode: 'hand' | 'shelf' = 'hand', fresh = true;
+let stops = 0, readFor = -1, busy = false, blink = 0, review = 0, mode: 'hand' | 'shelf' = 'hand', fresh = true;
 const chosen: Record<string, string> = JSON.parse(mem.get('films', '{}')), used: Record<string, number> = JSON.parse(mem.get('used', '{}'));
 const filmId = (c = cam) => c.films.includes(chosen[c.id]) ? chosen[c.id] : c.films[0];
 const roll0 = { compact: 36, instant: 10, digital: 99, twin: 12, rangefinder: 36, oneuse: 27 } as Record<string, number>;
@@ -67,13 +67,16 @@ function finder(now: number) {
   if (cam.finder === 'lcd') { const f = flashLight(false, stops); develop(fs, fm, fo, { mm: cam.frame[0], lens: cam.lens, film: null, expo: f.expo, flash: 0, room: 10, leak: false, seed: now * 7.3, grain: 1.3, halo: 0, mono: false, mode: MODES.indexOf(filmId()), isVideo: world.isVideo, look, tanX: 1, tanY: 1, stamp: null }); }
   else { eyePass.u.t.value = fs.texture; eyePass.u.expo.value = 2 ** (-.8 * stops) * 1.05; eyePass.run(fo); }
 }
-const measure = () => { world.draw(ms, look, viewOf(cam, 0, true)); meter(ms, s => { target = s; if (!metered) { stops = s; metered = true; } fresh = true; }); };
+/** a light reading of what is really in front of the camera, not of the place before */
+const metered = () => readFor === world.source;
+const measure = () => { const of = world.source; world.draw(ms, look, viewOf(cam, 0, true)); meter(ms, s => { if (of !== world.source) return; target = s; if (!metered()) { stops = s; readFor = of; } fresh = true; }); };
 let target = 0;
 
 /* ---------- a shot ---------- */
 const press = $('shutter');
 async function shoot() {
-  if (busy || !m || !metered || mode !== 'hand' || album.isOpen) return;
+  for (let i = 0; !metered() && i < 60; i++) await new Promise(r => setTimeout(r, 50));   // pressed before the first light reading
+  if (busy || !m || !metered() || mode !== 'hand' || album.isOpen) return;
   if (instant.out) instant.put(); busy = true; press.setAttribute('aria-disabled', 'true'); press.classList.add('down'); const c = cam, mm = m, id = filmId(), t0 = performance.now();
   sound.wake(); if (c.id !== 'instant') void sound.play(`${c.id}-shot`); push(mm, 1);
   try {
@@ -216,10 +219,10 @@ function mark() {
 let eyes = 1; const load = (on: boolean) => $('load').classList.toggle('on', on);
 async function mine(f: 'user' | 'environment') {
   places.close(); if (!navigator.mediaDevices?.getUserMedia) { say('This browser gives no camera here.'); return; } load(true);
-  try { await world.useCamera(f); eyes = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length; metered = false; fresh = true; } catch (e) { const n = (e as Error).name; say(n === 'NotAllowedError' ? 'The camera is blocked for this page. Allow it in your browser settings.' : n === 'NotFoundError' ? 'No camera found on this device.' : 'The camera did not start. Another app may be using it.'); }
+  try { await world.useCamera(f); eyes = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length; fresh = true; } catch (e) { const n = (e as Error).name; say(n === 'NotAllowedError' ? 'The camera is blocked for this page. Allow it in your browser settings.' : n === 'NotFoundError' ? 'No camera found on this device.' : 'The camera did not start. Another app may be using it.'); }
   load(false); mark();
 }
-async function go(id: string) { places.close(); load(true); try { await world.go(PLACES.find(p => p.id === id) ?? PLACES[0]); metered = false; vx = vy = 0; fresh = true; mem.set('place', id); } catch { say('That place did not load. Check your connection.'); } load(false); mark(); }
+async function go(id: string) { places.close(); load(true); try { await world.go(PLACES.find(p => p.id === id) ?? PLACES[0]); vx = vy = 0; fresh = true; mem.set('place', id); } catch { say('That place did not load. Check your connection.'); } load(false); mark(); }
 $('mine').onclick = () => void mine(phone || matchMedia('(pointer: coarse)').matches ? 'environment' : 'user'); $('flip').onclick = () => void mine(world.facing === 'user' ? 'environment' : 'user');
 $('placegrid').append(...[{ id: 'mine', name: 'My camera' }, ...PLACES].map(p => { const b = document.createElement('button'); b.dataset.id = p.id; b.textContent = p.name; if (p.id === 'mine') b.insertAdjacentHTML('afterbegin', '<svg><use href="#i-cam"/></svg>'); if (p.id !== 'mine') b.style.backgroundImage = `url(./places/${p.id}/thumb.webp)`; else b.className = 'own'; b.onclick = () => p.id === 'mine' ? void mine(world.facing) : void go(p.id); return b; }));
 async function hand(c: Cam) { const n = await model(c); if (m && m !== n) sway.remove(m.root); n.root.removeFromParent(); cam = c; m = n; m.root.position.set(0, 0, 0); m.root.quaternion.identity(); m.root.scale.setScalar(1); sway.add(m.root); setDate(m, date); count(m, shown(c)); k = goal = 0; roll = wantRoll(); fkey = ''; osdKey = ''; review = 0; lcdU.pic.value = fo.texture; mem.set('cam', c.id); fresh = true; mark(); if (c.finder === 'lcd') lcdU.on.value = 1; }

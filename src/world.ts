@@ -82,6 +82,11 @@ export function behind(yaw: number) {
   for (let i = 0; i < 128; i++) { const th = ((i >> 4) + .5) / 8 * Math.PI, ph = ((i % 16) + .5) / 16 * Math.PI * 2 - Math.PI, w = Math.sin(th), c = -Math.sin(th) * Math.cos(ph - yaw) * .97 + Math.cos(th) * .24; if (c > 0) { sum += lum[i] * w * c; all += w * c; } }
   return sum / all;
 }
+/** a camera starts with black frames: wait until there is a picture, or 1.5 seconds */
+async function firstLight(v: HTMLVideoElement) {
+  const c = tiny.getContext('2d', { willReadFrequently: true })!, end = performance.now() + 1500;
+  while (performance.now() < end) { await new Promise(r => setTimeout(r, 60)); if (v.readyState < 2) continue; c.drawImage(v, 0, 0, 16, 8); const d = c.getImageData(0, 0, 16, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; if (s / 384 > 9) { await new Promise(r => setTimeout(r, 120)); return; } }
+}
 const pmrem = new THREE.PMREMGenerator(renderer);
 let env: THREE.WebGLRenderTarget | null = null;
 
@@ -91,14 +96,14 @@ export type View = { fovX: number; fovY: number; roll: number; finder: boolean; 
 
 class World {
   place = PLACES[0]; video: HTMLVideoElement | null = null; facing: 'user' | 'environment' = 'user';
-  yaw = 0; pitch = 0; onEnv = (_: THREE.Texture) => {}; private baseTex: THREE.Texture | null = null; private tick = 0; private gen = 0;
+  yaw = 0; pitch = 0; onEnv = (_: THREE.Texture) => {}; private baseTex: THREE.Texture | null = null; private tick = 0; private gen = 0; /** goes up when the picture changes to another place or camera */ source = 0;
   get isVideo() { return !!this.video; }
   /** the first picture on screen; the tiles follow */
   async go(p: Place) {
     const g = ++this.gen, root = `./places/${p.id}/`;
     const [b, e] = await Promise.all([bitmap(root + 'base.webp'), bitmap(root + 'env.webp')]);
     if (g !== this.gen) { b.close(); e.close(); return false; }
-    this.stopVideo(); this.place = p; this.yaw = p.yaw * Math.PI / 180; this.pitch = p.pitch * Math.PI / 180;
+    this.source++; this.stopVideo(); this.place = p; this.yaw = p.yaw * Math.PI / 180; this.pitch = p.pitch * Math.PI / 180;
     index.fill(255); indexTex.needsUpdate = true; slots.length = 0; wanted.clear();
     this.baseTex?.dispose();
     const t = plain(new THREE.Texture(b as unknown as HTMLImageElement), true); t.wrapS = THREE.RepeatWrapping; this.baseTex = t; worldU.base.value = t; worldU.isVideo.value = 0;
@@ -113,10 +118,11 @@ class World {
   async useCamera(facing: 'user' | 'environment') {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 2560 }, height: { ideal: 1440 } } });
     const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = s; await v.play();
-    this.gen++; this.stopVideo(); this.video = v; const real = s.getVideoTracks()[0].getSettings().facingMode; this.facing = (real as 'user') || facing;
     const t = new THREE.VideoTexture(v); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    await firstLight(v); t.needsUpdate = true; renderer.initTexture(t);   // the place stays until your camera really sees something
+    this.gen++; this.source++; this.stopVideo(); this.video = v; const real = s.getVideoTracks()[0].getSettings().facingMode; this.facing = (real as 'user') || facing;
     worldU.video.value = t; worldU.isVideo.value = 1; skyU.map.value = t; skyU.isVideo.value = 1; this.yaw = this.pitch = 0;
-    await new Promise(r => setTimeout(r, 120)); balance(v, true); this.light();
+    balance(v, true); this.light();
   }
   stopVideo() {
     if (!this.video) return;

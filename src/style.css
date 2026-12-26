@@ -31,8 +31,8 @@ footer [aria-pressed=true] .pic{background:#fff;color:#1a1613}
 #shutter:active span,#shutter.down span{transform:scale(.88)} #shutter[aria-disabled=true] span{opacity:.45}
 .gone{visibility:hidden}
 
-#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);transition:opacity .4s;opacity:0;pointer-events:none;font-weight:600}
-#load.on{opacity:1;transition-delay:.35s}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:20px;background:rgba(30,22,16,.62);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);transition:opacity .4s,visibility .4s;opacity:0;visibility:hidden;pointer-events:none;font-weight:600}
+#load.on{opacity:1;visibility:visible;transition-delay:.35s}
 #say{position:fixed;left:50%;bottom:calc(128px + var(--b));transform:translate(-50%,8px);max-width:min(86vw,420px);text-align:center;padding:10px 16px;border-radius:16px;background:rgba(18,16,14,.84);opacity:0;transition:.25s;pointer-events:none}
 #say.on{opacity:1;transform:translate(-50%,0)}
 
@@ -73,8 +73,8 @@ h1,h2{font-size:18px;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 #one{position:fixed;inset:0;z-index:3;background:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(62px + var(--s)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l));background:rgba(20,14,9,.86);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
 #one figure{flex:1;min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;width:100%;height:100%}
 #big{max-width:100%;max-height:100%;min-height:0;box-shadow:0 14px 50px rgba(0,0,0,.6);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
-.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.acts button{height:46px;padding:0 clamp(12px,3.6vw,18px);white-space:nowrap;border-radius:23px;background:rgba(255,255,255,.14);display:flex;gap:8px;align-items:center;font-weight:600}
+.acts{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+.acts button{height:46px;padding:0 clamp(9px,2.7vw,18px);white-space:nowrap;border-radius:23px;background:rgba(255,255,255,.14);display:flex;gap:6px;align-items:center;font-weight:600}
 #save{background:#fff;color:#1a1613}
 
 @media(orientation:landscape) and (max-height:520px){
@@ -88,3 +88,4 @@ h1,h2{font-size:18px;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 }
 @media(max-height:360px){#shutter{width:52px;height:52px} footer .pic{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){#look.hint::after{animation:none;opacity:.8} dialog[open]{animation:none}}
+@media(orientation:landscape) and (max-height:320px){footer{gap:11px} footer b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

@@ -10,7 +10,7 @@ import { $ } from './ui';
 type Info = { lightmaps: Record<string, { file: string; range: number }>; shadows: Record<string, string> };
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), slots = new Map<string, THREE.Object3D>(), models = new Map<string, Model>(), shadows = new Map<string, THREE.Object3D>();
 const free: Area = { ax: 1, ay: 1, cx: 0, cy: 0 }; let ready: Promise<void> | null = null, env: THREE.Texture | null = null, at = 0, want = 0, v = 0, drag = false, x1 = 0, moved = 0, tm = 0, tanY = .3;
-const turnRound = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+let soon = 0; const fetched = new Set<string>(), turnRound = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
 function lit(m: THREE.Mesh, tex: THREE.Texture, range: number) {
   const mat = m.material = (m.material as THREE.MeshStandardMaterial).clone(); if (mat.map) mat.map.anisotropy = 8; mat.lightMap = tex; mat.lightMapIntensity = range * Math.PI;
@@ -49,7 +49,9 @@ export const shelf = {
   /** the shadow of a camera that is coming or going */
   shade(id: string, a: number) { const s = shadows.get(id); if (!s) return; if (a < 1) s.visible = a > 0; s.traverse(c => { const m = (c as THREE.Mesh).material as THREE.Material | undefined; if (m) m.opacity = a; }); }, chosen: () => CAMS[want],
   name() { $('shelfname').textContent = CAMS[want].name; for (const b of $('dots').children) b.setAttribute('aria-current', String((b as HTMLElement).dataset.id === CAMS[want].id)); },
-  go(d: number) { if (this.busy) return; this.to(Math.max(0, Math.min(CAMS.length - 1, want + d))); }, to(i: number) { want = i; this.name(); },
+  /** fetch the big model of the one you look at, so taking it does not wait */
+  ahead() { clearTimeout(soon); soon = window.setTimeout(() => { const id = CAMS[want].id; if (!fetched.has(id)) { fetched.add(id); fetch(`./m/${id}.glb`).then(r => r.arrayBuffer()).catch(() => fetched.delete(id)); } }, 450); },
+  go(d: number) { if (this.busy) return; this.to(Math.max(0, Math.min(CAMS.length - 1, want + d))); }, to(i: number) { want = i; this.name(); this.ahead(); },
   /** where the camera stands, as the viewer sees it */
   seen(m: Model, p: THREE.Vector3, q: THREE.Quaternion) { const g = slots.get(m.cam.id)!; cam.updateMatrixWorld(true); g.updateMatrixWorld(true); rel.copy(cam.matrixWorld).invert().multiply(g.matrixWorld); rel.decompose(pa, qa, sc); q.copy(qa).multiply(turnRound); p.set(0, -m.box.min.y, 0).applyQuaternion(qa).add(pa); },
   draw(dt: number, aspect: number) {
