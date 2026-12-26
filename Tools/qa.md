@@ -23,6 +23,7 @@ Desktop: `node Tools/play.mjs` (silent, GPU). Phone: Safari on this site's iPhon
 ## Places and own camera
 - [ ] Six places → drag looks around, sharp after a moment, exposure settles
 - [ ] My camera → allow: live preview, selfie mirrored, photo not mirrored; deny: one plain sentence, the place stays
+- [ ] iPhone Duo: My camera stays upright folded, open, turned, folded while it runs, and after switching tabs (Safari forgets a quarter turn on the open screen; `lying` in src/world.ts puts it back)
 
 ## Photos
 - [ ] Table with every photo; open, save (file has the border), change film, delete (asks once more), empty state

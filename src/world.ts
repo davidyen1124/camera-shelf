@@ -20,7 +20,7 @@ const slots: { key: string; used: number; x: number; y: number }[] = [];
 const wanted = new Map<string, 'loading' | 'ready' | 'failed'>();
 
 const WORLD = `
-uniform sampler2D base,video,idx; uniform sampler2DArray tiles; uniform mat3 rot; uniform vec2 tanF,crop; uniform mat2 turn;
+uniform sampler2D base,video,idx; uniform sampler2DArray tiles; uniform mat3 rot; uniform vec2 tanF,crop; uniform mat2 turn,quarter;
 uniform float isVideo,lod,ss; uniform vec2 px;
 vec3 raw(vec2 w){
   vec2 q=vec2(fract(w.x)*16.,clamp(w.y,0.,.99999)*8.), t=floor(q); vec4 i=texelFetch(idx,ivec2(t),0);
@@ -38,7 +38,7 @@ vec3 place(vec2 p){
 }
 /* a phone or laptop has already made a contrasty picture of the light: take its contrast out, open the highlights up again */
 vec3 seen(vec2 p){
-  vec2 q=(turn*p)*crop; vec3 l=toLin(texture(video,vec2(.5+q.x*.5,.5-q.y*.5)).rgb);
+  vec2 q=quarter*((turn*p)*crop); vec3 l=toLin(texture(video,vec2(.5+q.x*.5,.5-q.y*.5)).rgb);
   l=l/(1.-.78*pow(l,vec3(2.2))); return .18*pow(max(l,vec3(.0008))/.18,vec3(.80));
 }
 void main(){
@@ -50,20 +50,20 @@ void main(){
 }`;
 const worldU = {
   base: { value: none as THREE.Texture }, video: { value: none as THREE.Texture }, idx: { value: indexTex }, tiles: { value: null as THREE.Texture | null },
-  rot: { value: new THREE.Matrix3() }, tanF: { value: new THREE.Vector2(1, 1) }, crop: { value: new THREE.Vector2(1, 1) }, turn: { value: new Float32Array([1, 0, 0, 1]) },
+  rot: { value: new THREE.Matrix3() }, tanF: { value: new THREE.Vector2(1, 1) }, crop: { value: new THREE.Vector2(1, 1) }, turn: { value: new Float32Array([1, 0, 0, 1]) }, quarter: { value: new Float32Array([1, 0, 0, 1]) },
   isVideo: { value: 0 }, lod: { value: 0 }, ss: { value: 0 }, px: { value: new THREE.Vector2() },
 };
 const worldPass = new Pass(WORLD, worldU);
 
 /** Light from every side, for the camera in your hands. */
-const skyU = { wb: { value: new THREE.Vector3(1, 1, 1) }, map: { value: none as THREE.Texture }, isVideo: { value: 0 }, gain: { value: 1 } };
+const skyU = { wb: { value: new THREE.Vector3(1, 1, 1) }, map: { value: none as THREE.Texture }, isVideo: { value: 0 }, gain: { value: 1 }, quarter: worldU.quarter };
 const sky = new THREE.Scene();
 sky.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: skyU,
   vertexShader: 'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float isVideo,gain; uniform vec3 wb;
+  fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float isVideo,gain; uniform vec3 wb; uniform mat2 quarter;
   void main(){ vec3 n=normalize(d); vec3 c;
-    if(isVideo>.5){ float f=smoothstep(-1.,.9,abs(n.z)); vec2 q=clamp(n.xy/(abs(n.z)+.35)*.6,-1.,1.);
+    if(isVideo>.5){ float f=smoothstep(-1.,.9,abs(n.z)); vec2 q=quarter*clamp(n.xy/(abs(n.z)+.35)*.6,-1.,1.);
       c=texture2D(map,vec2(.5+q.x*.5,.5-q.y*.5)).rgb; c=pow(c,vec3(2.2)); c=c/(1.-.78*pow(c,vec3(2.2))); c=mix(vec3(.12),c,.35+.65*f); c*=1.+.5*max(n.y,0.); }
     else { vec2 u=vec2(atan(n.x,-n.z)/6.2831853+.5,acos(clamp(n.y,-1.,1.))/3.14159265); vec3 t=pow(textureLod(map,u,0.).rgb,vec3(2.2)); c=t/max(1.-t,.0075); }
     gl_FragColor=vec4(min(c*gain*wb,vec3(120.)),1.); }`,
@@ -94,6 +94,15 @@ export type Look = { m: THREE.Matrix4; roll: number };
 /** fovX/fovY: what lands on the film. A finder shows a little more (1 / fm). */
 export type View = { fovX: number; fovY: number; roll: number; finder: boolean; fm: number };
 
+/** Safari on an open iPhone Duo can forget a quarter turn (WebKit bugs 329983 and 333682: fixed in iOS 27.2.1, but it comes back after switching tabs).
+ *  The Duo's cameras stand upright when it is open sideways, so on that screen a right picture never has the shape of the screen. Has it the same shape,
+ *  then it still lies on its side: the back camera's picture needs a quarter to the left, the front camera's a quarter to the right.
+ *  `screen` keeps the size of the outer display (466 x 678) on both, only the window follows a fold: 951 x 669 open, or half of that next to another window. */
+const duo = /^Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 740 && Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height) < 1.6;
+const wide = () => (screen.orientation?.type ?? (Math.abs(Number(window.orientation)) === 90 ? 'landscape' : 'portrait')).startsWith('landscape');
+const open = () => Math.max(outerWidth, outerHeight) > 720 || (wide() && outerHeight > outerWidth);
+const lying = (v: HTMLVideoElement) => duo && v.videoWidth !== v.videoHeight && open() && wide() === v.videoWidth > v.videoHeight;
+
 class World {
   place = PLACES[0]; video: HTMLVideoElement | null = null; facing: 'user' | 'environment' = 'user';
   yaw = 0; pitch = 0; onEnv = (_: THREE.Texture) => {}; private baseTex: THREE.Texture | null = null; private tick = 0; private gen = 0; /** goes up when the picture changes to another place or camera */ source = 0;
@@ -122,8 +131,10 @@ class World {
     await firstLight(v); t.needsUpdate = true; renderer.initTexture(t);   // the place stays until your camera really sees something
     this.gen++; this.source++; this.stopVideo(); this.video = v; const real = s.getVideoTracks()[0].getSettings().facingMode; this.facing = (real as 'user') || facing;
     worldU.video.value = t; worldU.isVideo.value = 1; skyU.map.value = t; skyU.isVideo.value = 1; this.yaw = this.pitch = 0;
-    balance(v, true); this.light();
+    this.upright(v); balance(v, true); this.light();
   }
+  /** how the camera's picture has to be turned to stand upright; Safari may change its mind at any frame */
+  private upright(v: HTMLVideoElement) { const Q = worldU.quarter.value, l = lying(v), s = this.facing === 'user' ? 1 : -1; Q[0] = Q[3] = l ? 0 : 1; Q[1] = l ? s : 0; Q[2] = l ? -s : 0; return l; }
   stopVideo() {
     if (!this.video) return;
     (this.video.srcObject as MediaStream).getTracks().forEach(t => t.stop()); (worldU.video.value as THREE.Texture).dispose(); worldU.video.value = none; this.video = null; worldU.isVideo.value = 0;
@@ -132,7 +143,7 @@ class World {
   draw(to: THREE.WebGLRenderTarget, look: THREE.Matrix4, v: View, o: { mirror?: boolean; ss?: boolean; blur?: number } = {}) {
     const m = v.finder ? v.fm : 1, c = Math.cos(v.roll), s = Math.sin(v.roll);
     if (this.video) {
-      const V = this.video.videoWidth / Math.max(1, this.video.videoHeight), A = v.fovX / v.fovY, up = Math.abs(s) > .5, a = up ? 1 / A : A;
+      const w = this.video.videoWidth || 1, h = this.video.videoHeight || 1, V = this.upright(this.video) ? h / w : w / h, A = v.fovX / v.fovY, up = Math.abs(s) > .5, a = up ? 1 / A : A;
       let cx = 1, cy = 1; if (a > V) cy = V / a; else cx = a / V;   // the frame inside the video, as it stands on the screen
       const k = v.finder ? 1 : v.fm; worldU.crop.value.set(cx * k * (o.mirror ? -1 : 1), cy * k);
       const T = worldU.turn.value; T[0] = c; T[1] = s; T[2] = -s; T[3] = c;
