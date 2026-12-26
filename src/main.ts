@@ -150,14 +150,14 @@ function onShelf(dt: number) {
   const a = ease(Math.max(0, Math.min(1, (way - .3) / .45))); if (a > 0) { world.stream(look, viewOf(cam, roll, true)); renderer.toneMappingExposure = expo; backdrop(headLook, .84, aspect, .86, selfie(), true, a); }
   const near = way < .5; scene.environment = near ? shelf.env : placeEnv; scene.environmentIntensity = (near ? 1 : 1.25) * (.35 + .65 * Math.min(1, Math.abs(way - .5) / .22));
   if (cam.finder !== 'eye' || way > .5) { targets(false); finder(performance.now() / 1000); } renderer.toneMappingExposure = near ? 1 : expo; scene.updateMatrixWorld(true); aim(m, head.getWorldPosition(eyeAt), 0, fieldOf(cam)); pose(m); renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, head);
-  if (way === 1 && dir > 0) { dir = 0; mode = 'hand'; k = goal = 0; bars(false); fresh = true; } if (way === 0 && dir < 0) { dir = 0; sway.remove(m.root); shelf.stand(m); m = null; shelf.busy = false; }
+  if (way === 1 && dir > 0) { dir = 0; mode = 'hand'; k = goal = 0; bars(false); fresh = true; } if (way === 0 && dir < 0) { dir = 0; sway.remove(m.root); shelf.show(m.cam.id, true); m = null; shelf.busy = false; }
 }
 function bars(on: boolean) { document.body.classList.toggle('onshelf', on); document.querySelector('header')!.classList.toggle('gone', on); document.querySelector('footer')!.classList.toggle('gone', on); $('shelfbar').hidden = !on; }
 async function toShelf() {
   if (busy || !m || dir || mode === 'shelf') return; if (instant.t >= 0) { instant.t = -1; instant.mesh.visible = false; } load(true); try { await shelf.open(m); } catch { load(false); say('The shelf did not load. Check your connection.'); return; }
   load(false); goal = k = 0; for (const s of ['look', 'press']) { $(s).style.display = 'none'; spotKey[s] = '-'; } mode = 'shelf'; way = 1; dir = -1; shelf.busy = true; bars(true); void sound.play('handle', .7);
 }
-async function pick(c: Cam) { if (mode !== 'shelf' || dir) return; shelf.busy = true; try { await hand(c); } catch { shelf.busy = false; say('That camera did not load. Check your connection.'); return; } way = 0; dir = 1; $('shelfbar').hidden = true; void sound.play('handle', .8); }
+async function pick(c: Cam) { if (mode !== 'shelf' || dir) return; shelf.busy = true; try { await hand(c); } catch { shelf.busy = false; say('That camera did not load. Check your connection.'); return; } shelf.show(c.id, false); way = 0; dir = 1; $('shelfbar').hidden = true; void sound.play('handle', .8); }
 shelf.onPick = c => void pick(c); $('take').onclick = () => void pick(shelf.chosen());
 /** too slow: fewer pixels, never less camera */
 function pace(d: number) { if (d > .2) return; slow = slow * .96 + (d > .0245 ? 1 : 0) * .04; if (slow > .8 && dpr > 1.25) { dpr = Math.max(1.25, dpr - .25); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); fkey = ''; slow = 0; } }

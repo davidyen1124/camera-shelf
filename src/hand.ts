@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { renderer } from './gpu';
 import type { Cam } from './cameras';
 import type { Body } from './pose';
 import { eyeMat, eyeU, glassMat, lcdMat } from './finder';
@@ -15,20 +13,23 @@ export type Model = Body & {
   cam: Cam; root: THREE.Group; part: (n: string) => THREE.Object3D | null; press: number; wound: number; spin: number; meta: Meta;
   rest: Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion }>; face: THREE.Mesh | null; led: THREE.MeshStandardMaterial | null; dial: ReturnType<typeof sheet> | null;
 };
-const ktx = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const glb = (url: string) => loader.loadAsync(url);
 let metas: Promise<Record<string, Meta>> | null = null; const models = new Map<string, Promise<Model>>();
 
-export function model(cam: Cam) {
-  let m = models.get(cam.id);
-  if (!m) { m = load(cam); m.catch(() => models.delete(cam.id)); models.set(cam.id, m); }
+/** the full model for your hands, or a lighter one for the shelf */
+export function model(cam: Cam, small = false) {
+  const k = cam.id + (small ? '_s' : ''); let m = models.get(k);
+  if (!m) { m = load(cam, k); m.catch(() => models.delete(k)); models.set(k, m); if (!small) trim(k); }
   return m;
 }
-async function load(cam: Cam): Promise<Model> {
+/** two full models at most: the pictures on them are big */
+const kept: string[] = [];
+function trim(k: string) { kept.push(k); if (kept.length < 3) return; const old = kept.shift()!; void models.get(old)?.then(m => { m.root.removeFromParent(); m.root.traverse(o => { const x = o as THREE.Mesh; if (!x.isMesh) return; x.geometry.dispose(); for (const a of [x.material].flat() as THREE.MeshStandardMaterial[]) if (a !== (eyeMat as unknown) && a !== (lcdMat as unknown) && a !== (glassMat as unknown)) { for (const t of [a.map, a.normalMap, a.roughnessMap, a.metalnessMap, a.aoMap]) t?.dispose(); a.dispose(); } }); }); models.delete(old); }
+async function load(cam: Cam, file: string): Promise<Model> {
   metas ??= fetch('./m/cameras.json').then(r => r.json()).catch(() => ({}));
   const meta = (await metas)[cam.id] || {}; let root: THREE.Group;
-  try { root = (await glb(`./m/${cam.id}.glb`)).scene; } catch { root = standin(cam); }
+  try { root = (await glb(`./m/${file}.glb`)).scene; } catch { root = standin(cam); }
   root.updateMatrixWorld(true);
   const part = (n: string) => root.getObjectByName(n) ?? null, mesh = (o: THREE.Object3D | null) => { let r: THREE.Mesh | null = null; o?.traverse(c => { if (!r && (c as THREE.Mesh).isMesh) r = c as THREE.Mesh; }); return r as THREE.Mesh | null; };
   const rest = new Map(); for (const n of ['shutter', 'wind']) { const o = part(n); if (o) rest.set(o, { p: o.position.clone(), q: o.quaternion.clone() }); }

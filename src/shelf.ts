@@ -44,10 +44,10 @@ export const shelf = {
   onPick: (_: Cam) => {}, u: 0, busy: false, get env() { return env; }, get tanY() { return tanY; },
   async open(m: Model) {
     ready ??= load(); ready.catch(() => { ready = null; }); await ready; at = want = CAMS.findIndex(c => c.id === m.cam.id); v = 0; this.name(); this.busy = false;
-    for (const c of CAMS) if (c.id !== m.cam.id && !models.has(c.id)) void model(c).then(x => { if (!models.has(c.id)) stand(x); });
-    for (const [id, x] of models) if (id !== m.cam.id && x.root.parent !== slots.get(id)) stand(x);
+    await Promise.all(CAMS.map(async c => { try { const x = await model(c, true); if (!models.has(c.id)) stand(x); x.root.visible = c.id !== m.cam.id; } catch { /* its place stays empty */ } }));
   },
-  stand, chosen: () => CAMS[want],
+  /** hide the one that is in your hands */
+  show(id: string, on: boolean) { const x = models.get(id); if (x) x.root.visible = on; }, chosen: () => CAMS[want],
   name() { $('shelfname').textContent = CAMS[want].name; for (const b of $('dots').children) b.setAttribute('aria-current', String((b as HTMLElement).dataset.id === CAMS[want].id)); },
   go(d: number) { if (this.busy) return; this.to(Math.max(0, Math.min(CAMS.length - 1, want + d))); }, to(i: number) { want = i; this.name(); },
   /** where the camera stands, as the viewer sees it */
@@ -55,7 +55,7 @@ export const shelf = {
   draw(dt: number, aspect: number) {
     if (!drag) { const t = want; v += ((t - at) * 60 - v * 14) * dt; at += v * dt; if (Math.abs(t - at) < .0005 && Math.abs(v) < .002) { at = t; v = 0; } }
     const i = Math.max(0, Math.min(CAMS.length - 1.001, at)), f = Math.floor(i), x = X(f) + (X(Math.min(CAMS.length - 1, f + 1)) - X(f)) * (i - f) + (at - i) * .26;
-    const wide = Math.min(1.25, Math.max(.36, .34 * aspect / .62)), z = 1.05; tanY = Math.min(.42, wide / 2 / z / aspect); const y = slots.values().next().value?.position.y ?? 0;
+    const wide = Math.min(1.25, Math.max(.45, .34 * aspect / .62)), z = 1.05; tanY = Math.min(.42, wide / 2 / z / aspect); const y = slots.values().next().value?.position.y ?? 0;
     cam.position.set(x, y + .16, z); cam.rotation.set(-.105, 0, 0); lens(cam, tanY, aspect, free); cam.updateMatrixWorld(true);
     renderer.toneMappingExposure = 1; renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, cam);
   },

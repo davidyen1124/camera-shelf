@@ -48,9 +48,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-== Basis Universal transcoder ==
-Apache License 2.0, Binomial LLC, https://github.com/BinomialLLC/basis_universal
-
 == Places and materials ==
 Poly Haven (https://polyhaven.com), CC0.
 
