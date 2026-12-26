@@ -48,18 +48,25 @@ const worldU = {
 const worldPass = new Pass(WORLD, worldU);
 
 /** Light from every side, for the camera in your hands. */
-const skyU = { map: { value: none as THREE.Texture }, isVideo: { value: 0 }, gain: { value: 1 } };
+const skyU = { wb: { value: new THREE.Vector3(1, 1, 1) }, map: { value: none as THREE.Texture }, isVideo: { value: 0 }, gain: { value: 1 } };
 const sky = new THREE.Scene();
 sky.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: skyU,
   vertexShader: 'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float isVideo,gain;
+  fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float isVideo,gain; uniform vec3 wb;
   void main(){ vec3 n=normalize(d); vec3 c;
     if(isVideo>.5){ float f=smoothstep(-1.,.9,abs(n.z)); vec2 q=clamp(n.xy/(abs(n.z)+.35)*.6,-1.,1.);
       c=texture2D(map,vec2(.5+q.x*.5,.5-q.y*.5)).rgb; c=pow(c,vec3(2.2)); c=c/(1.-.78*pow(c,vec3(2.2))); c=mix(vec3(.12),c,.35+.65*f); c*=1.+.5*max(n.y,0.); }
     else { vec2 u=vec2(atan(n.x,-n.z)/6.2831853+.5,acos(clamp(n.y,-1.,1.))/3.14159265); vec3 t=pow(textureLod(map,u,0.).rgb,vec3(2.2)); c=t/max(1.-t,.0075); }
-    gl_FragColor=vec4(min(c*gain,vec3(120.)),1.); }`,
+    gl_FragColor=vec4(min(c*gain*wb,vec3(120.)),1.); }`,
 })));
+/** the light on the camera, half balanced to white the way a phone does it: silver stays silver in a room full of candles */
+const tiny = document.createElement('canvas'); tiny.width = 16; tiny.height = 8;
+function balance(src: CanvasImageSource, video = false) {
+  const c = tiny.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, 16, 8); const d = c.getImageData(0, 0, 16, 8).data, s = [1e-4, 1e-4, 1e-4];
+  for (let i = 0; i < 128; i++) { const w = video ? 1 : Math.sin(((i >> 4) + .5) / 8 * Math.PI); for (let k = 0; k < 3; k++) { const t = (d[i * 4 + k] / 255) ** 2.2; s[k] += w * t / Math.max(1 - t, .02); } }
+  const l = .2126 * s[0] + .7152 * s[1] + .0722 * s[2]; skyU.wb.value.set((l / s[0]) ** .55, (l / s[1]) ** .55, Math.min(2.5, (l / s[2]) ** .55));
+}
 const pmrem = new THREE.PMREMGenerator(renderer);
 let env: THREE.WebGLRenderTarget | null = null;
 
@@ -80,7 +87,7 @@ class World {
     index.fill(255); indexTex.needsUpdate = true; slots.length = 0; wanted.clear();
     this.baseTex?.dispose();
     const t = plain(new THREE.Texture(b as unknown as HTMLImageElement), true); t.wrapS = THREE.RepeatWrapping; this.baseTex = t; worldU.base.value = t; worldU.isVideo.value = 0;
-    const et = plain(new THREE.Texture(e as unknown as HTMLImageElement)); et.wrapS = THREE.RepeatWrapping; skyU.map.value = et; skyU.isVideo.value = 0; this.light(); et.dispose();
+    const et = plain(new THREE.Texture(e as unknown as HTMLImageElement)); et.wrapS = THREE.RepeatWrapping; skyU.map.value = et; skyU.isVideo.value = 0; balance(e); this.light(); et.dispose();
     return true;
   }
   light() {
@@ -94,7 +101,7 @@ class World {
     this.gen++; this.stopVideo(); this.video = v; const real = s.getVideoTracks()[0].getSettings().facingMode; this.facing = (real as 'user') || facing;
     const t = new THREE.VideoTexture(v); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
     worldU.video.value = t; worldU.isVideo.value = 1; skyU.map.value = t; skyU.isVideo.value = 1; this.yaw = this.pitch = 0;
-    await new Promise(r => setTimeout(r, 120)); this.light();
+    await new Promise(r => setTimeout(r, 120)); balance(v, true); this.light();
   }
   stopVideo() {
     if (!this.video) return;

@@ -8,7 +8,7 @@ Six old cameras you can pick up, look through and take real pictures with. In a 
 
 ```
 npm install
-npm run dev       # http://localhost:5870
+npm run dev       # http://localhost:5930
 npm run check     # types and headless checks
 npm run deploy    # build and publish to Cloudflare Pages
 ```

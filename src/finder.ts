@@ -15,10 +15,10 @@ export const eyeMat = new THREE.ShaderMaterial({
   float line(vec2 q,vec2 b,float w){ vec2 d=abs(abs(q)-b); vec2 in2=step(abs(q),b+w); float a=1.-smoothstep(w*.5,w,min(d.x+9.*(1.-in2.y),d.y+9.*(1.-in2.x))); return a; }
   void main(){
     vec3 l0=r*ax; vec2 a=vec2(l0.x,l0.y)/max(-l0.z,1e-6)-aim; vec2 q=a/field;                 /* the picture sits far away behind the glass */
-    vec2 b=abs(q); float edge=smoothstep(1.,.985,max(b.x,b.y)); vec2 w=q*(1.+.035*dot(q,q)); 
-    vec3 c=texture2D(pic,.5+w*.5*.97).rgb; c=pow(c,vec3(1.02))*(1.-.16*dot(q,q)*.5);
+    vec2 b=abs(q); vec2 co=max(b*field/field.y-field/field.y+.07,0.); float edge=smoothstep(1.,.985,max(b.x,b.y))*smoothstep(.07,.055,length(co)); vec2 w=q*(1.+.035*dot(q,q)); 
+    vec3 c=texture2D(pic,.5+w*.5*.93).rgb; c=pow(c,vec3(1.02))*(1.-.16*dot(q,q)*.5);
     if(kind>1.5){ /* rangefinder: bright lines, and the little double picture in the middle */
-      vec2 k=q/vec2(.13,.15); if(max(abs(k.x),abs(k.y))<1.){ vec3 c2=texture2D(pic,.5+(w+vec2(wander,0.))*.5*.97).rgb; c=mix(c,c2,.5)*vec3(1.12,1.06,.86)+.03; }
+      vec2 k=q/vec2(.13,.15); if(max(abs(k.x),abs(k.y))<1.){ vec3 c2=texture2D(pic,.5+(w+vec2(wander,0.))*.5*.93).rgb; c=mix(c,c2,.5)*vec3(1.12,1.06,.86)+.03; }
       vec2 f=vec2(fm); float on=line(q,f,.008); vec2 gap=smoothstep(.34,.36,abs(q)/f); on*=max(gap.x*step(f.y-.02,abs(q.y)),gap.y*step(f.x-.02,abs(q.x))); c=mix(c,vec3(1.,.97,.86),on*.85); }
     else if(kind>.5){ float d=length(q*vec2(field.x/field.y,1.)); float o=1.-smoothstep(.006,.012,abs(d-.14)); c=mix(c,vec3(.03),o*.75); vec2 f=vec2(fm); c=mix(c,vec3(.04),line(q,f,.007)*.55); }
     else { vec2 f=vec2(fm); float on=line(q,f,.006); vec2 cor=smoothstep(.72,.74,abs(q)/f); c=mix(c,vec3(.98,.93,.7),on*cor.x*cor.y*.9); float x=line(q,vec2(.07,.09),.006)*step(.035,abs(q.y)); c=mix(c,vec3(.98,.93,.7),x*.6); }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Cam } from './cameras';
-import type { Body } from './pose';
+import { fits, type Body } from './pose';
 import { eyeMat, eyeU, glassMat, lcdMat } from './finder';
 import { sheet, digits } from './draw';
 import { standin } from './standin';
@@ -42,7 +42,7 @@ async function load(cam: Cam, file: string): Promise<Model> {
   let dial = null; const cm = mesh(part('counter')); if (cm) { dial = sheet(128, 96); dial.t.colorSpace = THREE.SRGBColorSpace; cm.material = new THREE.MeshStandardMaterial({ map: dial.t, roughness: .5 }); }
   const lm = mesh(part('led')); let led: THREE.MeshStandardMaterial | null = null; if (lm) { led = (lm.material as THREE.MeshStandardMaterial).clone(); lm.material = led; }
   const box = new THREE.Box3().setFromObject(part('body') ?? root);
-  return { cam, root, part, press: 0, wound: 0, spin: 0, meta, rest, face, led, dial, box, glass, hw, hh, eye };
+  return { cam, root, part, press: 0, wound: 0, spin: 0, meta, rest, face, led, dial, box, glass, hw, hh, eye, round: cam.finder === 'eye' && Math.abs(hw / hh - 1) < .04 };
 }
 
 const v = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -64,5 +64,5 @@ export function aim(m: Model, eye: THREE.Vector3, near: number, field: THREE.Vec
   const x = g.x * M[0] + g.y * M[1] + g.z * M[2], y = g.x * M[4] + g.y * M[5] + g.z * M[6], z = -(g.x * M[8] + g.y * M[9] + g.z * M[10]), k = 1 - near;
   eyeU.ax.value.setFromMatrix4(m.root.matrixWorld); eyeU.aim.value.set(x / z * k, y / z * k); eyeU.near.value = near;
   // far away the whole picture still sits inside the glass
-  const f = Math.min(1, m.hw * .985 / z / field.x, m.hh * .985 / z / field.y); eyeU.field.value.copy(field).multiplyScalar(f);
+  const f = fits(m, field, z); eyeU.field.value.copy(field).multiplyScalar(f);
 }

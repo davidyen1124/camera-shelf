@@ -125,8 +125,8 @@ function frame(t: number) {
   if (m.wound > 0) { m.wound += dt / (WIND[m.cam.id] ?? .8); m.spin = m.cam.id === 'rangefinder' ? Math.sin(Math.min(1, m.wound) * Math.PI) : ease(Math.min(1, m.wound)); if (m.wound >= 1) { m.wound = 0; m.spin = 0; } } pose(m); scene.updateMatrixWorld(true);
   // light
   if (t - meterAt > 220) { meterAt = t; measure(); } const was = stops; stops += (target - stops) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(stops - was) > .002) fresh = true;
-  const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = 1.6 * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
-  blink = Math.max(0, blink - dt); eyeU.shut.value = glassU.shut.value = blink > 0 ? 1 : 0; eyeU.kind.value = cam.id === 'rangefinder' ? 2 : cam.id === 'instant' ? 1 : 0; eyeU.fm.value = cam.fm; const lamp = busy ? 0 : 1; eyeU.lamp.value.set(.12 * lamp, .95 * lamp, .22 * lamp).multiplyScalar(cam.id === 'compact' ? 1 : 0);
+  const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = (cam.id === 'rangefinder' ? 2.6 : 1.6) * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
+  blink = Math.max(0, blink - dt); eyeU.shut.value = glassU.shut.value = blink > 0 ? 1 : 0; eyeU.kind.value = cam.id === 'rangefinder' ? 2 : cam.id === 'instant' ? 1 : 0; { const f = cam.fm / .93; eyeU.fm.value = f / (1 + .035 * f * f); } const lamp = busy ? 0 : 1; eyeU.lamp.value.set(.12 * lamp, .95 * lamp, .22 * lamp).multiplyScalar(cam.id === 'compact' ? 1 : 0);
   if (m.led) { m.led.emissive.setRGB(.1, busy ? .1 : 1, .2); m.led.emissiveIntensity = .35 / expo; }
   aim(m, head.getWorldPosition(eyeAt), near, field);
   const key = `${world.yaw.toFixed(5)},${world.pitch.toFixed(5)}`, moved = key !== lastLook; lastLook = key; idle = moved || dragging || k !== goal ? 0 : idle + dt; const loading = !world.stream(look, viewOf(cam, roll, true)); if (loading) seen = 3; else if (seen) seen--;
@@ -208,7 +208,7 @@ $('date').onchange = e => { date = (e.target as HTMLInputElement).checked; mem.s
 function mark() {
   $('filmname').textContent = FILMS[filmId()].name; const f = $('flash'); f.setAttribute('aria-pressed', String(flash)); f.querySelector('b')!.textContent = flash ? 'Flash on' : 'Flash off';
   $('turn').hidden = !cam.turns; const s = $('sound'); s.setAttribute('aria-pressed', String(sound.on)); s.querySelector('use')!.setAttribute('href', sound.on ? '#i-sound' : '#i-mute');
-  $('mine').hidden = world.isVideo; $('flip').hidden = !world.isVideo || eyes < 2; $('placename').textContent = world.isVideo ? 'My camera' : world.place.name; document.title = `${cam.name} · Camera Shelf`;
+  $('look').classList.toggle('hint', cam.finder !== 'lcd' && mem.get('looked', '') !== 'yes'); $('mine').hidden = world.isVideo; $('flip').hidden = !world.isVideo || eyes < 2; $('placename').textContent = world.isVideo ? 'My camera' : world.place.name; document.title = `${cam.name} · Camera Shelf`;
   for (const b of $('placegrid').children) (b as HTMLElement).setAttribute('aria-current', String((b as HTMLElement).dataset.id === (world.isVideo ? 'mine' : world.place.id)));
 }
 let eyes = 1; const load = (on: boolean) => $('load').classList.toggle('on', on);
@@ -226,5 +226,5 @@ async function hand(c: Cam) { const n = await model(c); if (m && m !== n) sway.r
 canvas.addEventListener('webglcontextlost', e => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
 addEventListener('pageshow', e => { if (e.persisted && renderer.getContext().isContextLost()) location.reload(); });
 for (const n of ['gesturestart', 'dblclick']) addEventListener(n, e => e.preventDefault(), { passive: false });
-if (mem.get('looked', '') !== 'yes') $('look').classList.add('hint'); load(true); fit(); mark(); void album.load();
+load(true); fit(); mark(); void album.load();
 await Promise.all([go(mem.get('place', 'christmas')), hand(cam)]); fit(); load(false); requestAnimationFrame(frame);
