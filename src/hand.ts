@@ -5,7 +5,6 @@ import type { Cam } from './cameras';
 import { fits, type Body } from './pose';
 import { eyeMat, eyeU, glassMat, lcdMat } from './finder';
 import { sheet, digits, dateCell } from './draw';
-import { standin } from './standin';
 
 /** The camera models: load once, find the moving parts, press and wind them. */
 type Meta = { wind?: { axis: [number, number, number]; angle: number } | null; shutter?: { axis: [number, number, number]; travel: number } | null };
@@ -17,6 +16,13 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const glb = (url: string) => loader.loadAsync(url);
 let metas: Promise<Record<string, Meta>> | null = null; const models = new Map<string, Promise<Model>>();
 
+/** glass: its reflections stay at full strength, only the glass itself is see-through */
+export function clear(root: THREE.Object3D) {
+  root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m || !m.transparent) return;
+    if (m.name.includes('shadow')) { m.depthWrite = false; m.customProgramCacheKey = () => 'shadow'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a=1.-pow(max(1.-diffuseColor.a,0.),.4545);\n#include <opaque_fragment>'); }; return; }   // the screen mixes coded values, not light
+    if (!m.name.includes('glass')) return; m.premultipliedAlpha = true; m.depthWrite = false; const jar = m.name.includes('jar'); m.customProgramCacheKey = () => jar ? 'jar' : 'glass';
+    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', (jar ? 'totalSpecular=min(totalSpecular*.04,vec3(.07,.075,.075)); totalDiffuse*=.25; diffuseColor.a*=.6;' : '') + 'gl_FragColor=vec4(totalDiffuse*diffuseColor.a+totalSpecular+totalEmissiveRadiance,min(1.,diffuseColor.a+.6*max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b))));').replace('#include <premultiplied_alpha_fragment>', ''); }; });
+}
 /** the full model for your hands, or a lighter one for the shelf */
 export function model(cam: Cam, small = false) {
   const k = cam.id + (small ? '_s' : ''); let m = models.get(k);
@@ -28,8 +34,7 @@ const kept: string[] = [];
 function trim(k: string) { kept.push(k); if (kept.length < 3) return; const old = kept.shift()!; void models.get(old)?.then(m => { m.root.removeFromParent(); m.root.traverse(o => { const x = o as THREE.Mesh; if (!x.isMesh) return; x.geometry.dispose(); for (const a of [x.material].flat() as THREE.MeshStandardMaterial[]) if (a !== (eyeMat as unknown) && a !== (lcdMat as unknown) && a !== (glassMat as unknown)) { for (const t of [a.map, a.normalMap, a.roughnessMap, a.metalnessMap, a.aoMap]) t?.dispose(); a.dispose(); } }); }); models.delete(old); }
 async function load(cam: Cam, file: string): Promise<Model> {
   metas ??= fetch('./m/cameras.json').then(r => r.json()).catch(() => ({}));
-  const meta = (await metas)[cam.id] || {}; let root: THREE.Group;
-  try { root = (await glb(`./m/${file}.glb`)).scene; } catch { root = standin(cam); }
+  const meta = (await metas)[cam.id] || {}, root = (await glb(`./m/${file}.glb`)).scene; clear(root);
   root.updateMatrixWorld(true);
   const part = (n: string) => root.getObjectByName(n) ?? null, mesh = (o: THREE.Object3D | null) => { let r: THREE.Mesh | null = null; o?.traverse(c => { if (!r && (c as THREE.Mesh).isMesh) r = c as THREE.Mesh; }); return r as THREE.Mesh | null; };
   const rest = new Map(); for (const n of ['shutter', 'wind']) { const o = part(n); if (o) rest.set(o, { p: o.position.clone(), q: o.quaternion.clone() }); }

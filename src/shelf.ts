@@ -1,16 +1,14 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { canvas, renderer } from './gpu';
+import { canvas, renderer, warm } from './gpu';
 import { CAMS, type Cam } from './cameras';
-import { glb, model, type Model } from './hand';
+import { clear, glb, model, type Model } from './hand';
 import { lens, type Area } from './pose';
 import { $ } from './ui';
-import { standShelf } from './standin';
 
 /** The oak shelf. Its light is baked; the cameras on it are lit by a picture of the same light. */
-type Info = { lightmaps: Record<string, { file: string; range: number }>; slots?: string[] };
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), slots = new Map<string, THREE.Object3D>(), models = new Map<string, Model>();
+type Info = { lightmaps: Record<string, { file: string; range: number }>; shadows: Record<string, string> };
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), slots = new Map<string, THREE.Object3D>(), models = new Map<string, Model>(), shadows = new Map<string, THREE.Object3D>();
 const free: Area = { ax: 1, ay: 1, cx: 0, cy: 0 }; let ready: Promise<void> | null = null, env: THREE.Texture | null = null, at = 0, want = 0, v = 0, drag = false, x1 = 0, moved = 0, tm = 0, tanY = .3;
 const turnRound = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
@@ -23,11 +21,9 @@ function lit(m: THREE.Mesh, tex: THREE.Texture, range: number) {
     #endif`); };
 }
 async function load() {
-  let root: THREE.Object3D, info: Info = { lightmaps: {} };
-  try {
-    const [g, i, h] = await Promise.all([glb('./m/shelf.glb'), fetch('./m/shelf.json').then(r => r.json()), new HDRLoader().loadAsync('./m/shelf_env.hdr')]); root = g.scene; info = i;
-    h.mapping = THREE.EquirectangularReflectionMapping; const p = new THREE.PMREMGenerator(renderer); env = p.fromEquirectangular(h).texture; p.dispose(); h.dispose(); scene.environment = env;
-  } catch { root = standShelf(); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture; env = scene.environment; }
+  const [g, info, h] = await Promise.all([glb('./m/shelf.glb'), fetch('./m/shelf.json').then(r => r.json() as Promise<Info>), new HDRLoader().loadAsync('./m/shelf_env.hdr')]), root = g.scene;
+  h.mapping = THREE.EquirectangularReflectionMapping; const p = new THREE.PMREMGenerator(renderer); env = p.fromEquirectangular(h).texture; p.dispose(); h.dispose(); scene.environment = env; clear(root);
+  for (const [id, n] of Object.entries(info.shadows)) { const o = root.getObjectByName(n); if (o) { o.visible = false; o.traverse(c => { const m = c as THREE.Mesh; if (m.isMesh) { const a = m.material as THREE.Material, b = a.clone(); b.onBeforeCompile = a.onBeforeCompile; b.customProgramCacheKey = a.customProgramCacheKey; m.material = b; } }); shadows.set(id, o); } }
   const tl = new THREE.TextureLoader();
   await Promise.all(Object.entries(info.lightmaps).map(async ([n, l]) => {
     const o = root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n)); if (!o) return; const t = await tl.loadAsync(`./${l.file.replace(/^\.?\/?(public\/)?/, '')}`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1;
@@ -42,12 +38,16 @@ const rel = new THREE.Matrix4(), pa = new THREE.Vector3(), qa = new THREE.Quater
 
 export const shelf = {
   onPick: (_: Cam) => {}, u: 0, busy: false, get env() { return env; }, get tanY() { return tanY; },
-  async open(m: Model) {
-    ready ??= load(); ready.catch(() => { ready = null; }); await ready; at = want = CAMS.findIndex(c => c.id === m.cam.id); v = 0; this.name(); this.busy = false;
-    await Promise.all(CAMS.map(async c => { try { const x = await model(c, true); if (!models.has(c.id)) stand(x); x.root.visible = c.id !== m.cam.id; } catch { /* its place stays empty */ } }));
+  /** everything loaded and on the GPU; the page calls it early, in quiet moments */
+  prepare() {
+    if (!ready) { ready = (async () => { await load(); await Promise.all(CAMS.map(async c => { try { stand(await model(c, true)); } catch { /* its place stays empty */ } })); await warm(scene, cam, scene); })(); ready.catch(() => { ready = null; scene.clear(); models.clear(); shadows.clear(); slots.clear(); }); }
+    return ready;
   },
+  async open(m: Model) { await this.prepare(); at = want = CAMS.findIndex(c => c.id === m.cam.id); v = 0; this.name(); this.busy = false; for (const c of CAMS) this.show(c.id, c.id !== m.cam.id); },
   /** hide the one that is in your hands */
-  show(id: string, on: boolean) { const x = models.get(id); if (x) x.root.visible = on; }, chosen: () => CAMS[want],
+  show(id: string, on: boolean) { const x = models.get(id), s = shadows.get(id); if (x) x.root.visible = on; if (s) s.visible = on && !!x; this.shade(id, 1); },
+  /** the shadow of a camera that is coming or going */
+  shade(id: string, a: number) { const s = shadows.get(id); if (!s) return; if (a < 1) s.visible = a > 0; s.traverse(c => { const m = (c as THREE.Mesh).material as THREE.Material | undefined; if (m) m.opacity = a; }); }, chosen: () => CAMS[want],
   name() { $('shelfname').textContent = CAMS[want].name; for (const b of $('dots').children) b.setAttribute('aria-current', String((b as HTMLElement).dataset.id === CAMS[want].id)); },
   go(d: number) { if (this.busy) return; this.to(Math.max(0, Math.min(CAMS.length - 1, want + d))); }, to(i: number) { want = i; this.name(); },
   /** where the camera stands, as the viewer sees it */
@@ -55,7 +55,7 @@ export const shelf = {
   draw(dt: number, aspect: number) {
     if (!drag) { const t = want; v += ((t - at) * 60 - v * 14) * dt; at += v * dt; if (Math.abs(t - at) < .0005 && Math.abs(v) < .002) { at = t; v = 0; } }
     const i = Math.max(0, Math.min(CAMS.length - 1.001, at)), f = Math.floor(i), x = X(f) + (X(Math.min(CAMS.length - 1, f + 1)) - X(f)) * (i - f) + (at - i) * .26;
-    const wide = Math.min(1.25, Math.max(.45, .34 * aspect / .62)), z = 1.05; tanY = Math.min(.42, wide / 2 / z / aspect); const y = slots.values().next().value?.position.y ?? 0;
+    const wide = Math.min(1.25, Math.max(.39, .55 * aspect)), z = 1.05; tanY = Math.min(.42, wide / 2 / z / aspect); const y = slots.values().next().value?.position.y ?? 0;
     cam.position.set(x, y + .16, z); cam.rotation.set(-.105, 0, 0); lens(cam, tanY, aspect, free); cam.updateMatrixWorld(true);
     renderer.toneMappingExposure = 1; renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, cam);
   },

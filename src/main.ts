@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvas, light, phone, picture, renderer } from './gpu';
+import { canvas, light, phone, picture, renderer, warm, chore } from './gpu';
 import { PLACES, backdrop, behind, world } from './world';
 import { CAMS, FILMS, MODES, isChip, type Cam } from './cameras';
 import { develop, meter } from './film';
@@ -105,9 +105,9 @@ function fly(card: HTMLCanvasElement, p: Photo) {
 /* ---------- the loop ---------- */
 let last = 0, meterAt = 0, lazy = 0, vx = 0, vy = 0, sx = 0, sy = 0, idle = 0, lastLook = '', tilt = new THREE.Vector2(), slow = 0, seen = 0; const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), hold = new THREE.Quaternion();
 function frame(t: number) {
-  requestAnimationFrame(frame); if (album.isOpen || document.hidden) { last = t; return; } if (mode === 'shelf') { const d = Math.min(.05, (t - last) / 1000); last = t; onShelf(d); return; }
+  requestAnimationFrame(frame); if (album.isOpen || document.hidden) { last = t; return; } if (mode === 'shelf') { const d = Math.min(.05, (t - last) / 1000); last = t; chore(); onShelf(d); return; }
   const raw = (t - last) / 1000; if (mode === 'hand' && goal === k && idle > 2.5 && instant.t < 0 && !busy && raw < .03) return;   // nothing but breathing: half the pictures
-  const dt = Math.min(.05, raw); last = t; if (!m) return; pace(raw);
+  const dt = Math.min(.05, raw); last = t; if (!m) return; chore(); pace(raw);
   // the look
   if (!dragging) { world.yaw += vx * dt; world.pitch += vy * dt; vx *= Math.exp(-dt * 5); vy *= Math.exp(-dt * 5); } world.pitch = Math.max(-1.35, Math.min(1.35, world.pitch));
   look.makeRotationFromEuler(E.set(world.pitch, -world.yaw, 0)); if (world.isVideo) look.identity();
@@ -144,7 +144,7 @@ const drift = new THREE.Vector2(), WIND: Record<string, number> = { oneuse: 1.7,
 /** the shelf, and a camera on its way between there and your hands: 0 on the shelf, 1 in hand */
 let way = 0, dir = 0; const sp = new THREE.Vector3(), sq = new THREE.Quaternion(), here: Area = { ax: 1, ay: 1, cx: 0, cy: 0 };
 function onShelf(dt: number) {
-  shelf.draw(dt, aspect); if (!dir || !m) return; way = Math.max(0, Math.min(1, way + dir * dt / 1.15)); const e = ease(way), h = inHand(m, roll, cam.tilt, aspect, area), expo = 2 ** (-.8 * stops);
+  shelf.draw(dt, aspect); if (!dir || !m) return; way = Math.max(0, Math.min(1, way + dir * dt / 1.15)); shelf.shade(m.cam.id, Math.max(0, .999 - way * 3.2)); const e = ease(way), h = inHand(m, roll, cam.tilt, aspect, area), expo = 2 ** (-.8 * stops);
   look.makeRotationFromEuler(E.set(world.pitch, -world.yaw, 0)); if (world.isVideo) look.identity(); headLook.copy(look).multiply(new THREE.Matrix4().makeRotationX(-cam.tilt)); head.quaternion.setFromRotationMatrix(headLook);
   for (const n of ['ax', 'ay', 'cx', 'cy'] as const) here[n] = (n[0] === 'a' ? 1 : 0) * (1 - e) + area[n] * e; lens(head, Math.exp(Math.log(shelf.tanY) * (1 - e) + Math.log(h.tanY) * e), aspect, here);
   place(h, rig); sway.position.set(0, 0, 0); sway.quaternion.identity(); m.root.position.set(0, 0, 0); m.root.quaternion.identity(); shelf.seen(m, sp, sq); const lift = Math.sin(Math.PI * Math.min(1, way * 1.25)) * .05;
@@ -152,14 +152,14 @@ function onShelf(dt: number) {
   const a = ease(Math.max(0, Math.min(1, (way - .3) / .45))); if (a > 0) { world.stream(look, viewOf(cam, roll, true)); renderer.toneMappingExposure = expo; backdrop(headLook, .84, aspect, .86, selfie(), true, a); }
   const near = way < .5; scene.environment = near ? shelf.env : placeEnv; scene.environmentIntensity = (near ? 1 : handLight(expo)) * (.35 + .65 * Math.min(1, Math.abs(way - .5) / .22));
   if (cam.finder !== 'eye' || way > .5) { targets(false); finder(performance.now() / 1000); } renderer.toneMappingExposure = near ? 1 : expo; scene.updateMatrixWorld(true); aim(m, head.getWorldPosition(eyeAt), 0, fieldOf(cam)); pose(m); renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, head);
-  if (way === 1 && dir > 0) { dir = 0; mode = 'hand'; k = goal = 0; bars(false); fresh = true; } if (way === 0 && dir < 0) { dir = 0; sway.remove(m.root); shelf.show(m.cam.id, true); m = null; shelf.busy = false; }
+  if (way === 1 && dir > 0) { dir = 0; mode = 'hand'; k = goal = 0; bars(false); fresh = true; } if (way === 0 && dir < 0) { dir = 0; sway.remove(m.root); shelf.show(m.cam.id, true); m = null; shelf.busy = false; $('shelfbar').hidden = false; }
 }
-function bars(on: boolean) { document.body.classList.toggle('onshelf', on); document.querySelector('header')!.classList.toggle('gone', on); document.querySelector('footer')!.classList.toggle('gone', on); $('shelfbar').hidden = !on; }
+function bars(on: boolean) { document.body.classList.toggle('onshelf', on); document.querySelector('header')!.classList.toggle('gone', on); document.querySelector('footer')!.classList.toggle('gone', on); if (!on) $('shelfbar').hidden = true; }
 async function toShelf() {
   if (busy || !m || dir || mode === 'shelf') return; if (instant.t >= 0) { instant.t = -1; instant.mesh.visible = false; } load(true); try { await shelf.open(m); } catch { load(false); say('The shelf did not load. Check your connection.'); return; }
   load(false); goal = k = 0; for (const s of ['look', 'press']) { $(s).style.display = 'none'; spotKey[s] = '-'; } mode = 'shelf'; way = 1; dir = -1; shelf.busy = true; bars(true); void sound.play('handle', .7);
 }
-async function pick(c: Cam) { if (mode !== 'shelf' || dir) return; shelf.busy = true; try { await hand(c); } catch { shelf.busy = false; say('That camera did not load. Check your connection.'); return; } shelf.show(c.id, false); way = 0; dir = 1; $('shelfbar').hidden = true; void sound.play('handle', .8); }
+async function pick(c: Cam) { if (mode !== 'shelf' || dir) return; shelf.busy = true; load(true); try { const n = await model(c); await warm(n.root, head, scene); await hand(c); } catch { load(false); shelf.busy = false; say('That camera did not load. Check your connection.'); return; } load(false); shelf.show(c.id, false); way = 0; dir = 1; $('shelfbar').hidden = true; void sound.play('handle', .8); }
 shelf.onPick = c => void pick(c); $('take').onclick = () => void pick(shelf.chosen());
 /** too slow: fewer pixels, never less camera */
 function pace(d: number) { if (d > .2) return; slow = slow * .96 + (d > .0245 ? 1 : 0) * .04; if (slow > .8 && dpr > 1.25) { dpr = Math.max(1.25, dpr - .25); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); fkey = ''; slow = 0; } }
@@ -210,7 +210,7 @@ $('date').onchange = e => { date = (e.target as HTMLInputElement).checked; mem.s
 function mark() {
   $('filmname').textContent = FILMS[filmId()].name; const f = $('flash'); f.setAttribute('aria-pressed', String(flash)); f.querySelector('b')!.textContent = flash ? 'Flash on' : 'Flash off';
   $('turn').hidden = !cam.turns; const s = $('sound'); s.setAttribute('aria-pressed', String(sound.on)); s.querySelector('use')!.setAttribute('href', sound.on ? '#i-sound' : '#i-mute');
-  $('look').classList.toggle('hint', cam.finder !== 'lcd' && mem.get('looked', '') !== 'yes'); $('mine').hidden = world.isVideo; $('flip').hidden = !world.isVideo || eyes < 2; $('placename').textContent = world.isVideo ? 'My camera' : world.place.name; document.title = `${cam.name} · Camera Shelf`;
+  $('look').classList.toggle('hint', cam.finder === 'eye' && mem.get('looked', '') !== 'yes'); $('mine').hidden = world.isVideo; $('flip').hidden = !world.isVideo || eyes < 2; $('placename').textContent = world.isVideo ? 'My camera' : world.place.name; document.title = `${cam.name} · Camera Shelf`;
   for (const b of $('placegrid').children) (b as HTMLElement).setAttribute('aria-current', String((b as HTMLElement).dataset.id === (world.isVideo ? 'mine' : world.place.id)));
 }
 let eyes = 1; const load = (on: boolean) => $('load').classList.toggle('on', on);
@@ -230,3 +230,5 @@ addEventListener('pageshow', e => { if (e.persisted && renderer.getContext().isC
 for (const n of ['gesturestart', 'dblclick']) addEventListener(n, e => e.preventDefault(), { passive: false });
 load(true); fit(); mark(); void album.load();
 await Promise.all([go(mem.get('place', 'christmas')), hand(cam)]); fit(); load(false); requestAnimationFrame(frame);
+for (const n of ['handle', cam.id === 'instant' ? 'instant-out' : `${cam.id}-shot`]) void sound.load(n);   // the first press must not wait for its sound
+setTimeout(() => void shelf.prepare().catch(() => {}), 3500);

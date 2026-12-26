@@ -10,7 +10,7 @@
    -0.03361,
    -0.02033
   ],
-  "tris": 55613,
+  "tris": 55643,
   "wind": null,
   "shutter": {
    "axis": [
@@ -22,7 +22,7 @@
   },
   "nodes": {
    "body": {
-    "tris": 52781,
+    "tris": 52811,
     "pos": [
      0,
      0,
@@ -146,7 +146,294 @@
    "glass_lcd",
    "glass_lens"
   ],
-  "bytes": 4511280
+  "bytes": 4372160
+ },
+ "oneuse": {
+  "size": [
+   0.1129,
+   0.06,
+   0.0334
+  ],
+  "min": [
+   -0.0559,
+   -0.03087,
+   -0.01677
+  ],
+  "tris": 28730,
+  "wind": {
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "angle": 170,
+   "note": "seen from above anticlockwise: the teeth at the back run to the right"
+  },
+  "shutter": {
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "travel": 0.001
+  },
+  "nodes": {
+   "body": {
+    "tris": 24008,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "counter": {
+    "tris": 2,
+    "pos": [
+     0.0136,
+     0.02585,
+     0.0001
+    ],
+    "size": [
+     0.0074,
+     0.0044
+    ]
+   },
+   "eyeglass": {
+    "tris": 72,
+    "pos": [
+     -0.002,
+     0.0162,
+     0.01205
+    ],
+    "size": [
+     0.011,
+     0.008
+    ]
+   },
+   "flash": {
+    "tris": 188,
+    "pos": [
+     -0.0385,
+     0.0172,
+     -0.01035
+    ],
+    "size": [
+     0.0194,
+     0.0096
+    ]
+   },
+   "glass_front": {
+    "tris": 2,
+    "pos": [
+     -0.002,
+     0.0162,
+     -0.0103
+    ]
+   },
+   "glass_lens": {
+    "tris": 286,
+    "pos": [
+     0.002,
+     -0.0025,
+     -0.01259
+    ]
+   },
+   "glass_counter": {
+    "tris": 478,
+    "pos": [
+     0.0136,
+     0.02822,
+     0.0001
+    ]
+   },
+   "led": {
+    "tris": 278,
+    "pos": [
+     0.0134,
+     0.0215,
+     0.0142
+    ]
+   },
+   "shutter": {
+    "tris": 1054,
+    "pos": [
+     0.0424,
+     0.0289,
+     0.0017
+    ]
+   },
+   "wind": {
+    "tris": 2362,
+    "pos": [
+     0.043,
+     0.0172,
+     0.0056
+    ]
+   },
+   "eye": {
+    "empty": true,
+    "pos": [
+     -0.002,
+     0.0162,
+     0.02895
+    ]
+   },
+   "lens": {
+    "empty": true,
+    "pos": [
+     0.002,
+     -0.0025,
+     -0.01338
+    ]
+   }
+  },
+  "glass": [
+   "eyeglass",
+   "glass_front",
+   "glass_lens",
+   "glass_magnifier"
+  ],
+  "bytes": 3887684
+ },
+ "twin": {
+  "size": [
+   0.1065,
+   0.1755,
+   0.0924
+  ],
+  "min": [
+   -0.05107,
+   -0.0666,
+   -0.0451
+  ],
+  "tris": 57214,
+  "wind": {
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "angle": -360,
+   "note": "one turn of the crank; negative = over the top, away from you"
+  },
+  "shutter": {
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "travel": 0.0014
+  },
+  "nodes": {
+   "wind": {
+    "tris": 3428,
+    "pos": [
+     0.0396,
+     0.012,
+     0.008
+    ]
+   },
+   "body": {
+    "tris": 51746,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "counter": {
+    "tris": 2,
+    "pos": [
+     -0.0274,
+     0.0498,
+     -0.0387
+    ],
+    "size": [
+     0.0061,
+     0.0041
+    ]
+   },
+   "glass_counter": {
+    "tris": 2,
+    "pos": [
+     -0.0274,
+     0.05155,
+     -0.0387
+    ]
+   },
+   "glass_lens": {
+    "tris": 756,
+    "pos": [
+     0,
+     0.004,
+     -0.04315
+    ]
+   },
+   "grid": {
+    "tris": 2,
+    "pos": [
+     0,
+     0.05405,
+     0.0105
+    ],
+    "size": [
+     0.056,
+     0.056
+    ]
+   },
+   "glass_loupe": {
+    "tris": 238,
+    "pos": [
+     0,
+     0.07927,
+     -0.01841
+    ]
+   },
+   "screen": {
+    "tris": 2,
+    "pos": [
+     0,
+     0.05355,
+     0.0105
+    ],
+    "size": [
+     0.056,
+     0.056
+    ]
+   },
+   "shutter": {
+    "tris": 1038,
+    "pos": [
+     0.0274,
+     0.0538,
+     -0.0387
+    ]
+   },
+   "lens": {
+    "empty": true,
+    "pos": [
+     0,
+     -0.017,
+     -0.0447
+    ]
+   },
+   "look": {
+    "empty": true,
+    "pos": [
+     0,
+     0.314,
+     0.0225
+    ]
+   }
+  },
+  "glass": [
+   "glass_clear",
+   "glass_lens",
+   "glass_loupe",
+   "grid"
+  ],
+  "knob": "focus knob is part of body",
+  "bytes": 5075648
  },
  "instant": {
   "size": [
@@ -159,7 +446,7 @@
    -0.06117,
    -0.03655
   ],
-  "tris": 59273,
+  "tris": 59345,
   "wind": null,
   "shutter": {
    "axis": [
@@ -171,7 +458,7 @@
   },
   "nodes": {
    "body": {
-    "tris": 56799,
+    "tris": 56871,
     "pos": [
      0,
      0,
@@ -301,7 +588,7 @@
    ],
    "note": "slot +Y (three.js) is the way out"
   },
-  "bytes": 5043772
+  "bytes": 4995092
  },
  "digital": {
   "size": [
@@ -314,7 +601,7 @@
    -0.0314,
    -0.02784
   ],
-  "tris": 45567,
+  "tris": 45585,
   "wind": null,
   "shutter": {
    "axis": [
@@ -326,7 +613,7 @@
   },
   "nodes": {
    "body": {
-    "tris": 43205,
+    "tris": 43223,
     "pos": [
      0,
      0,
@@ -432,7 +719,7 @@
    "glass_lcd",
    "glass_lens"
   ],
-  "bytes": 3987756
+  "bytes": 3877188
  },
  "rangefinder": {
   "size": [
@@ -560,6 +847,6 @@
    "glass_lens",
    "glass_lens_in"
   ],
-  "bytes": 3837960
+  "bytes": 3836304
  }
 }

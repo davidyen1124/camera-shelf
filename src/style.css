@@ -55,10 +55,10 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.9,.3,1)}
 .fresh{position:fixed;z-index:3;left:50%;top:50%;pointer-events:none;box-shadow:0 16px 50px rgba(0,0,0,.55);border-radius:2px;will-change:transform}
 
 #shelfbar{position:fixed;left:0;right:0;bottom:calc(20px + var(--b));display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
-#shelfbar p{font-weight:700;font-size:21px;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+#shelfbar p{font-weight:700;font-size:21px;color:#2a221b}
 #shelfbar button{pointer-events:auto}
-#take{background:#fff;color:#1a1613;font-weight:700;border-radius:24px;padding:14px 30px;min-width:150px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
-#dots{display:flex;gap:2px;pointer-events:auto} #dots button{width:26px;height:26px;display:grid;place-items:center} #dots button::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;opacity:.45;box-shadow:0 0 4px rgba(0,0,0,.5);transition:.2s} #dots [aria-current=true]::before{opacity:1;transform:scale(1.35)}
+#take{background:#fff;color:#1a1613;font-weight:700;border-radius:24px;padding:14px 30px;min-width:150px;box-shadow:0 6px 20px rgba(40,25,10,.22)}
+#dots{display:flex;gap:2px;pointer-events:auto} #dots button{width:26px;height:26px;display:grid;place-items:center} #dots button::before{content:"";width:8px;height:8px;border-radius:50%;background:#2a221b;opacity:.32;transition:.2s} #dots [aria-current=true]::before{opacity:1;transform:scale(1.35)}
 
 #album{position:fixed;inset:0;z-index:5;background:#4a2e17 url(/table.webp) center top/min(1100px,190vw);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:calc(66px + var(--s)) calc(14px + var(--r)) calc(40px + var(--b)) calc(14px + var(--l))}
 .top{position:fixed;left:0;right:0;top:0;padding:calc(10px + var(--s)) calc(12px + var(--r)) 10px calc(12px + var(--l));display:flex;gap:10px;align-items:center;z-index:2;pointer-events:none}

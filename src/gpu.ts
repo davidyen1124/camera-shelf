@@ -58,3 +58,20 @@ export function plain(tex: THREE.Texture, mips = false) {
   return tex;
 }
 export const none = plain(new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1));
+
+const pause = () => new Promise<void>(r => setTimeout(r, 12));
+/** shaders and pictures onto the GPU before the first look, a little at a time, so nothing freezes */
+export async function warm(root: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene) {
+  await renderer.compileAsync(root, cam, scene); const seen = new Set<THREE.Texture>();
+  root.traverse(o => { for (const m of [(o as THREE.Mesh).material].flat() as THREE.MeshStandardMaterial[]) if (m?.isMeshStandardMaterial) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.lightMap, m.alphaMap, m.emissiveMap]) if (t) seen.add(t); });
+  for (const t of seen) { renderer.initTexture(t); await pause(); }
+  // the last step of a shader is only made when it draws: draw every kind of part once, into one hidden pixel
+  const c = cam.clone(), had = new Set<string>(); c.layers.set(31); const parts: THREE.Mesh[] = [];
+  root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const k = (m.material as THREE.Material).uuid; if (!had.has(k)) { had.add(k); parts.push(m); } });
+  for (const m of parts) await new Promise<void>(done => chores.push(() => {
+    const culled = m.frustumCulled, up: THREE.Object3D[] = []; for (let o: THREE.Object3D | null = m; o; o = o.parent) if (!o.visible) { o.visible = true; up.push(o); }
+    m.frustumCulled = false; m.layers.enable(31); renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, c); renderer.setScissorTest(false); m.layers.disable(31); m.frustumCulled = culled; for (const o of up) o.visible = false; done();
+  }));
+}
+/** one small job at the start of a frame, before the picture is drawn over it */
+const chores: (() => void)[] = []; export const chore = () => chores.shift()?.();
