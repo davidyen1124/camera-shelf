@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { canvas, light, phone, picture, renderer } from './gpu';
-import { PLACES, backdrop, world } from './world';
+import { PLACES, backdrop, behind, world } from './world';
 import { CAMS, FILMS, MODES, isChip, type Cam } from './cameras';
 import { develop, meter } from './film';
 import { eyePass, eyeU, glassU, lcdU } from './finder';
-import { aim, count, model, pose, type Model } from './hand';
+import { aim, count, setDate, model, pose, type Model } from './hand';
 import { between, ease, inHand, lens, place, raised, type Area, type Pose } from './pose';
 import { again, flashLight, smallLight, take, trial, viewOf } from './shoot';
 import { instant } from './instant';
@@ -37,6 +37,8 @@ function fit() {
 }
 let dpr = Math.min(devicePixelRatio, phone ? 2.5 : 2); renderer.setPixelRatio(dpr);
 new ResizeObserver(() => fit()).observe(canvas); addEventListener('resize', fit);
+/** as much light on the camera as you need to see it, also with the sun in your face */
+const handLight = (expo: number) => Math.min(8, Math.max(1, cam.lit * (behind(world.yaw) * expo) ** -.8));
 const wantRoll = () => cam.turns && (level === '' ? innerWidth < innerHeight : level === 'no') ? Math.PI / 2 : 0;
 const fieldOf = (c: Cam) => { const x = Math.tan(c.field * Math.PI / 360); return field.set(x, x * c.frame[1] / c.frame[0]); };
 
@@ -125,8 +127,8 @@ function frame(t: number) {
   if (m.wound > 0) { m.wound += dt / (WIND[m.cam.id] ?? .8); m.spin = m.cam.id === 'rangefinder' ? Math.sin(Math.min(1, m.wound) * Math.PI) : ease(Math.min(1, m.wound)); if (m.wound >= 1) { m.wound = 0; m.spin = 0; } } pose(m); scene.updateMatrixWorld(true);
   // light
   if (t - meterAt > 220) { meterAt = t; measure(); } const was = stops; stops += (target - stops) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(stops - was) > .002) fresh = true;
-  const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = (cam.id === 'rangefinder' ? 2.6 : 1.6) * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
-  blink = Math.max(0, blink - dt); eyeU.shut.value = glassU.shut.value = blink > 0 ? 1 : 0; eyeU.kind.value = cam.id === 'rangefinder' ? 2 : cam.id === 'instant' ? 1 : 0; { const f = cam.fm / .93; eyeU.fm.value = f / (1 + .035 * f * f); } const lamp = busy ? 0 : 1; eyeU.lamp.value.set(.12 * lamp, .95 * lamp, .22 * lamp).multiplyScalar(cam.id === 'compact' ? 1 : 0);
+  const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = handLight(expo) * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
+  blink = Math.max(0, blink - dt); eyeU.shut.value = glassU.shut.value = blink > 0 ? 1 : 0; eyeU.kind.value = cam.id === 'rangefinder' ? 2 : cam.id === 'instant' ? 1 : 0; { const f = cam.fm / .93; eyeU.fm.value = f / (1 + .035 * f * f); } const lamp = busy ? 0 : 1; eyeU.lamp.value.set(.12 * lamp, .95 * lamp, .22 * lamp).multiplyScalar(cam.date ? 1 : 0);
   if (m.led) { m.led.emissive.setRGB(.1, busy ? .1 : 1, .2); m.led.emissiveIntensity = .35 / expo; }
   aim(m, head.getWorldPosition(eyeAt), near, field);
   const key = `${world.yaw.toFixed(5)},${world.pitch.toFixed(5)}`, moved = key !== lastLook; lastLook = key; idle = moved || dragging || k !== goal ? 0 : idle + dt; const loading = !world.stream(look, viewOf(cam, roll, true)); if (loading) seen = 3; else if (seen) seen--;
@@ -148,7 +150,7 @@ function onShelf(dt: number) {
   place(h, rig); sway.position.set(0, 0, 0); sway.quaternion.identity(); m.root.position.set(0, 0, 0); m.root.quaternion.identity(); shelf.seen(m, sp, sq); const lift = Math.sin(Math.PI * Math.min(1, way * 1.25)) * .05;
   const z = -Math.exp(Math.log(-sp.z) * (1 - e) + Math.log(-rig.position.z) * e); rig.position.set(sp.x + (rig.position.x - sp.x) * e, sp.y + (rig.position.y - sp.y) * e + lift, z); rig.quaternion.copy(sq.slerp(rig.quaternion, ease(Math.max(0, Math.min(1, (way - .12) / .8)))));
   const a = ease(Math.max(0, Math.min(1, (way - .3) / .45))); if (a > 0) { world.stream(look, viewOf(cam, roll, true)); renderer.toneMappingExposure = expo; backdrop(headLook, .84, aspect, .86, selfie(), true, a); }
-  const near = way < .5; scene.environment = near ? shelf.env : placeEnv; scene.environmentIntensity = (near ? 1 : 1.6) * (.35 + .65 * Math.min(1, Math.abs(way - .5) / .22));
+  const near = way < .5; scene.environment = near ? shelf.env : placeEnv; scene.environmentIntensity = (near ? 1 : handLight(expo)) * (.35 + .65 * Math.min(1, Math.abs(way - .5) / .22));
   if (cam.finder !== 'eye' || way > .5) { targets(false); finder(performance.now() / 1000); } renderer.toneMappingExposure = near ? 1 : expo; scene.updateMatrixWorld(true); aim(m, head.getWorldPosition(eyeAt), 0, fieldOf(cam)); pose(m); renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, head);
   if (way === 1 && dir > 0) { dir = 0; mode = 'hand'; k = goal = 0; bars(false); fresh = true; } if (way === 0 && dir < 0) { dir = 0; sway.remove(m.root); shelf.show(m.cam.id, true); m = null; shelf.busy = false; }
 }
@@ -204,7 +206,7 @@ async function filmSheet(p: Photo | null) {
   try { const s = await smallLight(c, p ? { photo: p } : { look: look.clone(), roll, stops, flash: flash && c.flash }); for (const i of items) if (films.open) await trial(c, i.id, s.light, s.k, i.cv); s.light.dispose(); } catch { /* the names are enough */ }
 }
 album.onFilm = p => void filmSheet(p); album.onClose = () => { fresh = true; };
-$('date').onchange = e => { date = (e.target as HTMLInputElement).checked; mem.set('date', date ? 'on' : 'off'); };
+$('date').onchange = e => { date = (e.target as HTMLInputElement).checked; mem.set('date', date ? 'on' : 'off'); if (m) setDate(m, date); };
 function mark() {
   $('filmname').textContent = FILMS[filmId()].name; const f = $('flash'); f.setAttribute('aria-pressed', String(flash)); f.querySelector('b')!.textContent = flash ? 'Flash on' : 'Flash off';
   $('turn').hidden = !cam.turns; const s = $('sound'); s.setAttribute('aria-pressed', String(sound.on)); s.querySelector('use')!.setAttribute('href', sound.on ? '#i-sound' : '#i-mute');
@@ -220,7 +222,7 @@ async function mine(f: 'user' | 'environment') {
 async function go(id: string) { places.close(); load(true); try { await world.go(PLACES.find(p => p.id === id) ?? PLACES[0]); metered = false; vx = vy = 0; fresh = true; mem.set('place', id); } catch { say('That place did not load. Check your connection.'); } load(false); mark(); }
 $('mine').onclick = () => void mine(phone || matchMedia('(pointer: coarse)').matches ? 'environment' : 'user'); $('flip').onclick = () => void mine(world.facing === 'user' ? 'environment' : 'user');
 $('placegrid').append(...[{ id: 'mine', name: 'My camera' }, ...PLACES].map(p => { const b = document.createElement('button'); b.dataset.id = p.id; b.textContent = p.name; if (p.id === 'mine') b.insertAdjacentHTML('afterbegin', '<svg><use href="#i-cam"/></svg>'); if (p.id !== 'mine') b.style.backgroundImage = `url(./places/${p.id}/thumb.webp)`; else b.className = 'own'; b.onclick = () => p.id === 'mine' ? void mine(world.facing) : void go(p.id); return b; }));
-async function hand(c: Cam) { const n = await model(c); if (m && m !== n) sway.remove(m.root); n.root.removeFromParent(); cam = c; m = n; m.root.position.set(0, 0, 0); m.root.quaternion.identity(); m.root.scale.setScalar(1); sway.add(m.root); count(m, shown(c)); k = goal = 0; roll = wantRoll(); fkey = ''; osdKey = ''; review = 0; lcdU.pic.value = fo.texture; mem.set('cam', c.id); fresh = true; mark(); if (c.finder === 'lcd') lcdU.on.value = 1; }
+async function hand(c: Cam) { const n = await model(c); if (m && m !== n) sway.remove(m.root); n.root.removeFromParent(); cam = c; m = n; m.root.position.set(0, 0, 0); m.root.quaternion.identity(); m.root.scale.setScalar(1); sway.add(m.root); setDate(m, date); count(m, shown(c)); k = goal = 0; roll = wantRoll(); fkey = ''; osdKey = ''; review = 0; lcdU.pic.value = fo.texture; mem.set('cam', c.id); fresh = true; mark(); if (c.finder === 'lcd') lcdU.on.value = 1; }
 
 /* ---------- start ---------- */
 canvas.addEventListener('webglcontextlost', e => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());

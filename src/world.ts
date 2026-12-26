@@ -62,10 +62,17 @@ sky.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.ShaderMateri
 })));
 /** the light on the camera, half balanced to white the way a phone does it: silver stays silver in a room full of candles */
 const tiny = document.createElement('canvas'); tiny.width = 16; tiny.height = 8;
+const lum = new Float32Array(128); let isVid = false;
 function balance(src: CanvasImageSource, video = false) {
-  const c = tiny.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, 16, 8); const d = c.getImageData(0, 0, 16, 8).data, s = [1e-4, 1e-4, 1e-4];
-  for (let i = 0; i < 128; i++) { const w = video ? 1 : Math.sin(((i >> 4) + .5) / 8 * Math.PI); for (let k = 0; k < 3; k++) { const t = (d[i * 4 + k] / 255) ** 2.2; s[k] += w * t / Math.max(1 - t, .02); } }
+  const c = tiny.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, 16, 8); const d = c.getImageData(0, 0, 16, 8).data, s = [1e-4, 1e-4, 1e-4]; isVid = video;
+  for (let i = 0; i < 128; i++) { const w = video ? 1 : Math.sin(((i >> 4) + .5) / 8 * Math.PI); for (let k = 0; k < 3; k++) { const t = (d[i * 4 + k] / 255) ** 2.2; const x = Math.min(60, t / Math.max(1 - t, .0075)); s[k] += w * t / Math.max(1 - t, .02); if (!k) lum[i] = 0; lum[i] += x * [.2126, .7152, .0722][k]; } }
   const l = .2126 * s[0] + .7152 * s[1] + .0722 * s[2]; skyU.wb.value.set((l / s[0]) ** .55, (l / s[1]) ** .55, Math.min(2.5, (l / s[2]) ** .55));
+}
+/** how much light falls on the back of the camera when you look along yaw: the sum over the half of the room behind you */
+export function behind(yaw: number) {
+  if (isVid) return lum.reduce((a, b) => a + b, 0) / 128; let sum = 0, all = 0;
+  for (let i = 0; i < 128; i++) { const th = ((i >> 4) + .5) / 8 * Math.PI, ph = ((i % 16) + .5) / 16 * Math.PI * 2 - Math.PI, w = Math.sin(th), c = -Math.sin(th) * Math.cos(ph - yaw) * .97 + Math.cos(th) * .24; if (c > 0) { sum += lum[i] * w * c; all += w * c; } }
+  return sum / all;
 }
 const pmrem = new THREE.PMREMGenerator(renderer);
 let env: THREE.WebGLRenderTarget | null = null;

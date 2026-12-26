@@ -4,14 +4,14 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Cam } from './cameras';
 import { fits, type Body } from './pose';
 import { eyeMat, eyeU, glassMat, lcdMat } from './finder';
-import { sheet, digits } from './draw';
+import { sheet, digits, dateCell } from './draw';
 import { standin } from './standin';
 
 /** The camera models: load once, find the moving parts, press and wind them. */
 type Meta = { wind?: { axis: [number, number, number]; angle: number } | null; shutter?: { axis: [number, number, number]; travel: number } | null };
 export type Model = Body & {
   cam: Cam; root: THREE.Group; part: (n: string) => THREE.Object3D | null; press: number; wound: number; spin: number; meta: Meta;
-  rest: Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion }>; face: THREE.Mesh | null; led: THREE.MeshStandardMaterial | null; dial: ReturnType<typeof sheet> | null;
+  rest: Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion }>; face: THREE.Mesh | null; led: THREE.MeshStandardMaterial | null; dial: ReturnType<typeof sheet> | null; day: ReturnType<typeof sheet> | null;
 };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const glb = (url: string) => loader.loadAsync(url);
@@ -41,8 +41,12 @@ async function load(cam: Cam, file: string): Promise<Model> {
   const e = part('eye'); if (e) eye = e.getWorldPosition(new THREE.Vector3()).z - glass.z;
   let dial = null; const cm = mesh(part('counter')); if (cm) { dial = sheet(128, 96); dial.t.colorSpace = THREE.SRGBColorSpace; cm.material = new THREE.MeshStandardMaterial({ map: dial.t, roughness: .5 }); }
   const lm = mesh(part('led')); let led: THREE.MeshStandardMaterial | null = null; if (lm) { led = (lm.material as THREE.MeshStandardMaterial).clone(); lm.material = led; }
+  let day = null; const win = cam.date && mesh(part('glass_lcd')); if (win) {   // today's date behind its little window
+    const b = new THREE.Box3().setFromObject(win), s = b.getSize(new THREE.Vector3()); day = sheet(384, Math.round(384 * s.y / s.x)); day.t.colorSpace = THREE.SRGBColorSpace; day.t.flipY = true;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(s.x, s.y), new THREE.MeshStandardMaterial({ map: day.t, roughness: .28 })); b.getCenter(p.position); p.position.z = b.max.z + .00004; root.add(p); win.visible = false;
+  }
   const box = new THREE.Box3().setFromObject(part('body') ?? root);
-  return { cam, root, part, press: 0, wound: 0, spin: 0, meta, rest, face, led, dial, box, glass, hw, hh, eye, round: cam.finder === 'eye' && Math.abs(hw / hh - 1) < .04 };
+  return { cam, root, part, press: 0, wound: 0, spin: 0, meta, rest, face, led, dial, day, box, glass, hw, hh, eye, lamp: cam.date, round: cam.finder === 'eye' && Math.abs(hw / hh - 1) < .04 };
 }
 
 const v = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -58,6 +62,7 @@ export function count(m: Model, n: number) {
   if (lcd) digits(c, String(n).padStart(2, ' '), 26, 20, 54, 30, 8); else { c.font = '600 64px "Helvetica Neue",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), d.w / 2, d.h / 2 + 4); }
   d.t.needsUpdate = true;
 }
+export function setDate(m: Model, on: boolean) { if (m.day) dateCell(m.day, on); }
 /** which way the glass looks, for the picture behind it */
 export function aim(m: Model, eye: THREE.Vector3, near: number, field: THREE.Vector2) {
   const g = v.copy(m.glass).applyMatrix4(m.root.matrixWorld).sub(eye), M = m.root.matrixWorld.elements;

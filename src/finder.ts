@@ -23,7 +23,7 @@ export const eyeMat = new THREE.ShaderMaterial({
     else if(kind>.5){ float d=length(q*vec2(field.x/field.y,1.)); float o=1.-smoothstep(.006,.012,abs(d-.14)); c=mix(c,vec3(.03),o*.75); vec2 f=vec2(fm); c=mix(c,vec3(.04),line(q,f,.007)*.55); }
     else { vec2 f=vec2(fm); float on=line(q,f,.006); vec2 cor=smoothstep(.72,.74,abs(q)/f); c=mix(c,vec3(.98,.93,.7),on*cor.x*cor.y*.9); float x=line(q,vec2(.07,.09),.006)*step(.035,abs(q.y)); c=mix(c,vec3(.98,.93,.7),x*.6); }
     c*=edge*(1.-shut);
-    vec2 l=q-vec2(.9,-1.075); float g=exp(-dot(l*vec2(field.x/field.y,1.),l*vec2(field.x/field.y,1.))*900.); c+=lamp*g*1.4*near;
+    vec2 l=q-vec2(.9,-1.045); float g=exp(-dot(l*vec2(field.x/field.y,1.),l*vec2(field.x/field.y,1.))*900.); c+=lamp*g*1.4*near;
     vec3 N=normalize(n),V=normalize(v); float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.); c+=sky*fr*(1.-near)*.9+sky*.05*(1.-near)*smoothstep(.2,1.,u.y);   /* what the glass itself reflects */
     gl_FragColor=vec4(c,1.);
   }`,
