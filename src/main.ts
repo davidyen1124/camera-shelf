@@ -25,7 +25,7 @@ const roll0 = { compact: 36, instant: 10, digital: 99, twin: 12, rangefinder: 36
 const taken = (c = cam) => used[c.id] ?? 0, shown = (c = cam) => c.id === 'oneuse' || c.id === 'instant' ? roll0[c.id] - taken(c) : taken(c) + 1;
 
 /* ---------- the head, the hands ---------- */
-const scene = new THREE.Scene(), head = new THREE.PerspectiveCamera(), rig = new THREE.Group(), sway = new THREE.Group(); scene.add(head, instant.mesh); head.add(rig); rig.add(sway); scene.environmentIntensity = 1.2;
+const scene = new THREE.Scene(), head = new THREE.PerspectiveCamera(), rig = new THREE.Group(), sway = new THREE.Group(); scene.add(head, instant.mesh); head.add(rig); rig.add(sway); scene.environmentIntensity = 1.6;
 const look = new THREE.Matrix4(), headLook = new THREE.Matrix4(), field = new THREE.Vector2(), eyeAt = new THREE.Vector3();
 let placeEnv: THREE.Texture | null = null; world.onEnv = t => { placeEnv = t; if (mode === 'hand') scene.environment = t; };
 let W = 0, H = 0, aspect = 1; const area: Area = { ax: .96, ay: .7, cx: 0, cy: 0 };
@@ -125,9 +125,9 @@ function frame(t: number) {
   if (m.wound > 0) { m.wound += dt / (WIND[m.cam.id] ?? .8); m.spin = m.cam.id === 'rangefinder' ? Math.sin(Math.min(1, m.wound) * Math.PI) : ease(Math.min(1, m.wound)); if (m.wound >= 1) { m.wound = 0; m.spin = 0; } } pose(m); scene.updateMatrixWorld(true);
   // light
   if (t - meterAt > 220) { meterAt = t; measure(); } const was = stops; stops += (target - stops) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(stops - was) > .002) fresh = true;
-  const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = 1.25 * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
+  const expo = 2 ** (-.8 * stops); renderer.toneMappingExposure = expo; scene.environmentIntensity = 1.6 * (1 - .97 * near); eyeU.sky.value.set(.35, .37, .4); eyeU.wander.value = .018 + .012 * Math.sin(b * .7);
   blink = Math.max(0, blink - dt); eyeU.shut.value = glassU.shut.value = blink > 0 ? 1 : 0; eyeU.kind.value = cam.id === 'rangefinder' ? 2 : cam.id === 'instant' ? 1 : 0; eyeU.fm.value = cam.fm; const lamp = busy ? 0 : 1; eyeU.lamp.value.set(.12 * lamp, .95 * lamp, .22 * lamp).multiplyScalar(cam.id === 'compact' ? 1 : 0);
-  if (m.led) { m.led.emissive.setRGB(.1, busy ? .1 : 1, .2); m.led.emissiveIntensity = 1.4 / expo; }
+  if (m.led) { m.led.emissive.setRGB(.1, busy ? .1 : 1, .2); m.led.emissiveIntensity = .35 / expo; }
   aim(m, head.getWorldPosition(eyeAt), near, field);
   const key = `${world.yaw.toFixed(5)},${world.pitch.toFixed(5)}`, moved = key !== lastLook; lastLook = key; idle = moved || dragging || k !== goal ? 0 : idle + dt; const loading = !world.stream(look, viewOf(cam, roll, true)); if (loading) seen = 3; else if (seen) seen--;
   const again = fresh || moved || world.isVideo || loading || seen > 0; lazy++;
@@ -148,7 +148,7 @@ function onShelf(dt: number) {
   place(h, rig); sway.position.set(0, 0, 0); sway.quaternion.identity(); m.root.position.set(0, 0, 0); m.root.quaternion.identity(); shelf.seen(m, sp, sq); const lift = Math.sin(Math.PI * Math.min(1, way * 1.25)) * .05;
   const z = -Math.exp(Math.log(-sp.z) * (1 - e) + Math.log(-rig.position.z) * e); rig.position.set(sp.x + (rig.position.x - sp.x) * e, sp.y + (rig.position.y - sp.y) * e + lift, z); rig.quaternion.copy(sq.slerp(rig.quaternion, ease(Math.max(0, Math.min(1, (way - .12) / .8)))));
   const a = ease(Math.max(0, Math.min(1, (way - .3) / .45))); if (a > 0) { world.stream(look, viewOf(cam, roll, true)); renderer.toneMappingExposure = expo; backdrop(headLook, .84, aspect, .86, selfie(), true, a); }
-  const near = way < .5; scene.environment = near ? shelf.env : placeEnv; scene.environmentIntensity = (near ? 1 : 1.25) * (.35 + .65 * Math.min(1, Math.abs(way - .5) / .22));
+  const near = way < .5; scene.environment = near ? shelf.env : placeEnv; scene.environmentIntensity = (near ? 1 : 1.6) * (.35 + .65 * Math.min(1, Math.abs(way - .5) / .22));
   if (cam.finder !== 'eye' || way > .5) { targets(false); finder(performance.now() / 1000); } renderer.toneMappingExposure = near ? 1 : expo; scene.updateMatrixWorld(true); aim(m, head.getWorldPosition(eyeAt), 0, fieldOf(cam)); pose(m); renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, head);
   if (way === 1 && dir > 0) { dir = 0; mode = 'hand'; k = goal = 0; bars(false); fresh = true; } if (way === 0 && dir < 0) { dir = 0; sway.remove(m.root); shelf.show(m.cam.id, true); m = null; shelf.busy = false; }
 }

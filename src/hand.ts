@@ -8,7 +8,7 @@ import { sheet, digits } from './draw';
 import { standin } from './standin';
 
 /** The camera models: load once, find the moving parts, press and wind them. */
-type Meta = { wind?: { axis: [number, number, number]; angle: number }; shutter?: number };
+type Meta = { wind?: { axis: [number, number, number]; angle: number } | null; shutter?: { axis: [number, number, number]; travel: number } | null };
 export type Model = Body & {
   cam: Cam; root: THREE.Group; part: (n: string) => THREE.Object3D | null; press: number; wound: number; spin: number; meta: Meta;
   rest: Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion }>; face: THREE.Mesh | null; led: THREE.MeshStandardMaterial | null; dial: ReturnType<typeof sheet> | null;
@@ -49,7 +49,7 @@ const v = new THREE.Vector3(), q = new THREE.Quaternion();
 /** press: 0…1, spin: 0…1 of one winding */
 export function pose(m: Model) {
   const s = m.part('shutter'), w = m.part('wind');
-  if (s) { const r = m.rest.get(s)!; s.position.copy(r.p).add(v.set(0, -1, 0).applyQuaternion(r.q).multiplyScalar(m.press * (m.meta.shutter ?? .0012))); }
+  if (s) { const r = m.rest.get(s)!; const t = m.meta.shutter; s.position.copy(r.p).add(v.fromArray(t?.axis ?? [0, -1, 0]).multiplyScalar(m.press * (t?.travel ?? .0012))); }
   if (w && m.meta.wind) { const r = m.rest.get(w)!; w.quaternion.copy(r.q).multiply(q.setFromAxisAngle(v.fromArray(m.meta.wind.axis), m.meta.wind.angle * m.spin)); }
 }
 export function count(m: Model, n: number) {
