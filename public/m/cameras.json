@@ -8,9 +8,9 @@
   "min": [
    -0.0529,
    -0.0314,
-   -0.02786
+   -0.02784
   ],
-  "tris": 41306,
+  "tris": 45567,
   "wind": null,
   "shutter": {
    "axis": [
@@ -22,7 +22,7 @@
   },
   "nodes": {
    "body": {
-    "tris": 38944,
+    "tris": 43205,
     "pos": [
      0,
      0,
@@ -128,6 +128,134 @@
    "glass_lcd",
    "glass_lens"
   ],
-  "bytes": 3815940
+  "bytes": 3987756
+ },
+ "rangefinder": {
+  "size": [
+   0.1556,
+   0.0776,
+   0.0888
+  ],
+  "min": [
+   -0.07836,
+   -0.03847,
+   -0.06964
+  ],
+  "tris": 22079,
+  "wind": {
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "angle": 140,
+   "note": "the thumb pushes the lever from the left round the back to the right, then it springs back"
+  },
+  "shutter": {
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "travel": 0.001
+  },
+  "nodes": {
+   "body": {
+    "tris": 19761,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "counter": {
+    "tris": 40,
+    "pos": [
+     0.05835,
+     0.03335,
+     -0.00495
+    ],
+    "size": [
+     0.0082,
+     0.0082
+    ]
+   },
+   "glass_lens": {
+    "tris": 1740,
+    "pos": [
+     -0.00992,
+     -0.00519,
+     -0.05255
+    ]
+   },
+   "eyeglass": {
+    "tris": 48,
+    "pos": [
+     -0.04565,
+     0.02835,
+     0.01722
+    ],
+    "size": [
+     0.0106,
+     0.0106
+    ]
+   },
+   "glass_counter": {
+    "tris": 40,
+    "pos": [
+     0.05835,
+     0.0339,
+     -0.00495
+    ]
+   },
+   "glass_front": {
+    "tris": 6,
+    "pos": [
+     -0.0138,
+     0.0289,
+     -0.0134
+    ]
+   },
+   "wind": {
+    "tris": 248,
+    "pos": [
+     0.0437,
+     0.0356,
+     -0.0053
+    ]
+   },
+   "shutter": {
+    "tris": 196,
+    "pos": [
+     0.0437,
+     0.0391,
+     -0.0053
+    ]
+   },
+   "eye": {
+    "empty": true,
+    "pos": [
+     -0.04565,
+     0.02835,
+     0.034
+    ]
+   },
+   "lens": {
+    "empty": true,
+    "pos": [
+     -0.01,
+     -0.0052,
+     -0.0695
+    ]
+   }
+  },
+  "glass": [
+   "eyeglass",
+   "glass_clear",
+   "glass_front",
+   "glass_lens",
+   "glass_lens_in"
+  ],
+  "bytes": 3837960
  }
 }
