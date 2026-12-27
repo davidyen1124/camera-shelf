@@ -214,7 +214,7 @@ $('date').onchange = e => { date = (e.target as HTMLInputElement).checked; mem.s
 function mark() {
   $('filmname').textContent = FILMS[filmId()].name; const f = $('flash'); f.setAttribute('aria-pressed', String(flash)); f.querySelector('b')!.textContent = flash ? 'Flash on' : 'Flash off';
   $('turn').hidden = !cam.turns; const s = $('sound'); s.setAttribute('aria-pressed', String(sound.on)); s.querySelector('use')!.setAttribute('href', sound.on ? '#i-sound' : '#i-mute');
-  $('look').classList.toggle('hint', cam.finder === 'eye' && mem.get('looked', '') !== 'yes'); $('mine').hidden = world.isVideo; $('flip').hidden = !world.isVideo || eyes < 2; $('placename').textContent = world.isVideo ? 'My camera' : world.place.name; document.title = `${cam.name} · Camera Shelf`;
+  $('look').classList.toggle('hint', cam.finder === 'eye' && mem.get('looked', '') !== 'yes'); $('mine').hidden = world.isVideo; $('flip').hidden = !world.isVideo || eyes < 2; $('placename').textContent = world.isVideo ? 'My camera' : world.place.name; document.title = `Camera Shelf · ${cam.name}`;
   for (const b of $('placegrid').children) (b as HTMLElement).setAttribute('aria-current', String((b as HTMLElement).dataset.id === (world.isVideo ? 'mine' : world.place.id)));
 }
 let eyes = 1; const load = (on: boolean) => $('load').classList.toggle('on', on);
