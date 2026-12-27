@@ -3,9 +3,8 @@
 One screen. You hold a real old camera, its back towards you, in a real place. The picture is live in its finder or
 screen. Press the shutter, hear it, get a photo that looks like that camera's. Put it back on the shelf, take another.
 
-The floor: use openly published colour maps; a fullscreen realistic
-camera with a preview; change to other cameras in 3D; take pictures; store the photos; everything looks realistic, and
-the photo really looks like it came from that camera.
+The floor: openly published colour data; a fullscreen realistic camera with a preview; change to other cameras in 3D;
+take pictures; store the photos; everything looks realistic, and the photo really looks like it came from that camera.
 
 ## First ten seconds
 A camera's back fills the screen, lit by the real light of the place behind it, and moves a little like something in

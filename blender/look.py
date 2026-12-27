@@ -3,7 +3,7 @@ Renders build/look/<id>_<view>_<hdr>.png from build/<id>.blend (procedural) or p
 import bpy, sys, os, math, json, time
 from mathutils import Vector, Matrix
 A = dict(s.split('=', 1) for s in sys.argv[sys.argv.index('--') + 1:] if '=' in s); HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); BUILD = f'{HERE}/build'; sys.path.insert(0, HERE)
-HDR = 'research/hdr/'; HD = dict(workshop=('artist_workshop_4k.hdr', 1.), studio=('christmas_photo_studio_01_4k.hdr', 1.), street=('urban_street_04_4k.hdr', .6))
+HDR = f'{ROOT}/research/hdr/'; HD = dict(workshop=('artist_workshop_4k.hdr', 1.), studio=('christmas_photo_studio_01_4k.hdr', 1.), street=('urban_street_04_4k.hdr', .6))
 id_ = A['id']; src = A.get('src', 'blend'); t0 = time.time()
 # view: azimuth from the back (deg, + = from the photographer's right), elevation, distance mm, target mm, focal mm, w, h
 W = dict(digital=105, compact=123, twin=100, instant=118, rangefinder=140, oneuse=110).get(id_, 200); HH = dict(digital=62, compact=67, twin=170, instant=122, rangefinder=82, oneuse=58).get(id_, 200)

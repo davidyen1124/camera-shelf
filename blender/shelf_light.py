@@ -3,7 +3,7 @@ Metres here. Light: a tall window at the left, in front of the wall; the rest of
 import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import shelfkit as K
-A = args(); ST = A.get('stage', 'look').split(','); t0 = time.time(); BK = f'{BUILD}/bake'; HDR = 'research/hdr/artist_workshop_4k.hdr'; WEB = f'{BUILD}/web/'
+A = args(); ST = A.get('stage', 'look').split(','); t0 = time.time(); BK = f'{BUILD}/bake'; HDR = f'{BUILD}/../../research/hdr/artist_workshop_4k.hdr'; WEB = f'{BUILD}/web/'
 def log(*a): print('SHELF', *a, f'{time.time() - t0:.1f}s', flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; col = sc.collection
 def glb(p):

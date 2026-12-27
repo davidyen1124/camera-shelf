@@ -34,6 +34,12 @@ Models follow a node contract (`body`, `shutter`, `wind`, `eyeglass`, `eye`, `sc
 - An optical finder shows only a sliver from arm's length. `aim()` shrinks the picture into the glass while the camera is in your hands and lets go of it at the eye.
 - `backdrop()` runs with a fixed 48° view on purpose: the view that fits the camera is only about 20°.
 
+## Publishing
+Pushing `main` runs `.github/workflows/deploy.yml`: check, build, GitHub Pages. The site lives in a subfolder, so every
+path in the code is relative (only `public/404.html` and the link picture name `/camera-shelf/`). All our github.io sites
+share one origin: settings are saved under `camera-shelf:` (`mem` in `src/ui.ts`), or another site's sound switch
+would turn ours off.
+
 ## Testing
 `node Tools/play.mjs --size phone "await shot('a')"` opens the page in a silent, invisible Chrome on the GPU
 (`--cam file.mjpeg` plays a fake webcam). `Tools/qa.md` is the checklist.
